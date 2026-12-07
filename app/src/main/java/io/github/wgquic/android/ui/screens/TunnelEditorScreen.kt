@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wgquic.android.R
 import io.github.wgquic.android.config.ConfigParser
@@ -70,6 +71,8 @@ import io.github.wgquic.android.model.SavedTunnel
 import io.github.wgquic.android.model.TransportConfig
 import io.github.wgquic.android.model.TunnelConfig
 import io.github.wgquic.android.nativebridge.WgQuicNative
+import io.github.wgquic.android.ui.components.CollapsibleCard
+import io.github.wgquic.android.ui.components.InlineCollapsibleSection
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -95,14 +98,16 @@ fun TunnelEditorScreen(
         )
     }
 
-    var modeTab by remember { mutableIntStateOf(0) } // 0 = Form, 1 = Raw .conf
+    var modeTab by remember { mutableIntStateOf(0) } // 0 = Form, 1 = Raw
     var tunnelName by remember { mutableStateOf(existingTunnel?.name ?: "") }
     var privateKey by remember { mutableStateOf(initialConfig.iface.privateKey) }
     var showPrivateKey by remember { mutableStateOf(false) }
     var addressesText by remember { mutableStateOf(initialConfig.iface.addresses.joinToString(", ")) }
     var dnsText by remember { mutableStateOf(initialConfig.iface.dns.joinToString(", ")) }
     var mtuText by remember { mutableStateOf(initialConfig.iface.mtu?.toString() ?: "") }
-    var listenPortText by remember { mutableStateOf(initialConfig.iface.listenPort?.takeIf { it > 0 }?.toString() ?: "") }
+    // Preserve ListenPort/FwMark silently if imported from desktop .conf, without cluttering mobile UI.
+    var preservedListenPort by remember { mutableStateOf(initialConfig.iface.listenPort) }
+    var preservedFwMark by remember { mutableStateOf(initialConfig.iface.fwMark) }
 
     var congestion by remember { mutableStateOf(initialConfig.transport.congestion) }
     var fec by remember { mutableStateOf(initialConfig.transport.fec) }
@@ -119,9 +124,10 @@ fun TunnelEditorScreen(
         iface = InterfaceConfig(
             privateKey = privateKey.trim(),
             addresses = ConfigParser.splitCsv(addressesText),
-            listenPort = listenPortText.trim().toIntOrNull(),
+            listenPort = preservedListenPort,
             dns = ConfigParser.splitCsv(dnsText),
             mtu = mtuText.trim().toIntOrNull(),
+            fwMark = preservedFwMark,
         ),
         peers = peers.map { p ->
             p.copy(
@@ -145,7 +151,8 @@ fun TunnelEditorScreen(
         addressesText = cfg.iface.addresses.joinToString(", ")
         dnsText = cfg.iface.dns.joinToString(", ")
         mtuText = cfg.iface.mtu?.toString() ?: ""
-        listenPortText = cfg.iface.listenPort?.takeIf { it > 0 }?.toString() ?: ""
+        preservedListenPort = cfg.iface.listenPort
+        preservedFwMark = cfg.iface.fwMark
         congestion = cfg.transport.congestion
         fec = cfg.transport.fec
         obfs = cfg.transport.obfs
@@ -185,7 +192,6 @@ fun TunnelEditorScreen(
             built
         }
 
-        // Cross-check with Go native config parser when bundled.
         val nativeErr = WgQuicNative.validateConfig(ConfigParser.serialize(finalConfig))
         if (!nativeErr.isNullOrBlank()) {
             scope.launch {
@@ -207,9 +213,11 @@ fun TunnelEditorScreen(
             TopAppBar(
                 title = {
                     Text(
-                        stringResource(
+                        text = stringResource(
                             if (existingTunnel == null) R.string.editor_new_title else R.string.editor_edit_title
-                        )
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 },
                 navigationIcon = {
@@ -221,7 +229,11 @@ fun TunnelEditorScreen(
                     TextButton(onClick = { handleSave() }) {
                         Icon(Icons.Outlined.Check, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_save))
+                        Text(
+                            text = stringResource(R.string.action_save),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 },
             )
@@ -233,7 +245,7 @@ fun TunnelEditorScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item(key = "name_and_mode") {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -262,7 +274,11 @@ fun TunnelEditorScreen(
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
                         ) {
-                            Text(stringResource(R.string.editor_tab_form))
+                            Text(
+                                text = stringResource(R.string.editor_tab_form),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                         SegmentedButton(
                             selected = modeTab == 1,
@@ -274,7 +290,11 @@ fun TunnelEditorScreen(
                             },
                             shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
                         ) {
-                            Text(stringResource(R.string.editor_tab_raw))
+                            Text(
+                                text = stringResource(R.string.editor_tab_raw),
+                                maxLines = 1,
+                                softWrap = false,
+                            )
                         }
                     }
                 }
@@ -292,7 +312,7 @@ fun TunnelEditorScreen(
                     )
                 }
             } else {
-                // Interface card
+                // Tier 1: Interface (essential fields visible, DNS & MTU folded)
                 item(key = "interface_form") {
                     ElevatedCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -363,18 +383,18 @@ fun TunnelEditorScreen(
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
-                            OutlinedTextField(
-                                value = dnsText,
-                                onValueChange = { dnsText = it },
-                                label = { Text(stringResource(R.string.label_dns)) },
-                                placeholder = { Text(stringResource(R.string.field_dns_hint)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+
+                            InlineCollapsibleSection(
+                                title = stringResource(R.string.editor_advanced_interface),
                             ) {
+                                OutlinedTextField(
+                                    value = dnsText,
+                                    onValueChange = { dnsText = it },
+                                    label = { Text(stringResource(R.string.label_dns)) },
+                                    placeholder = { Text(stringResource(R.string.field_dns_hint)) },
+                                    singleLine = true,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
                                 OutlinedTextField(
                                     value = mtuText,
                                     onValueChange = { mtuText = it.filter(Char::isDigit) },
@@ -382,101 +402,18 @@ fun TunnelEditorScreen(
                                     placeholder = { Text(stringResource(R.string.field_mtu_hint)) },
                                     singleLine = true,
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OutlinedTextField(
-                                    value = listenPortText,
-                                    onValueChange = { listenPortText = it.filter(Char::isDigit) },
-                                    label = { Text(stringResource(R.string.label_listen_port)) },
-                                    placeholder = { Text(stringResource(R.string.field_listen_port_hint)) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
                         }
                     }
                 }
 
-                // wg-quic transport directives card
-                item(key = "transport_form") {
-                    ElevatedCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(20.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Text(
-                                text = stringResource(R.string.transport_section_title),
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-
-                            Text(stringResource(R.string.label_congestion), style = MaterialTheme.typography.labelMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("auto", "model", "reno", "cubic").forEach { mode ->
-                                    FilterChip(
-                                        selected = congestion == mode,
-                                        onClick = { congestion = mode },
-                                        label = { Text(mode) },
-                                    )
-                                }
-                            }
-
-                            Text(stringResource(R.string.label_fec), style = MaterialTheme.typography.labelMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("auto", "off").forEach { mode ->
-                                    FilterChip(
-                                        selected = fec == mode,
-                                        onClick = { fec = mode },
-                                        label = { Text(mode) },
-                                    )
-                                }
-                            }
-
-                            Text(stringResource(R.string.label_obfs), style = MaterialTheme.typography.labelMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("salamander", "none").forEach { mode ->
-                                    FilterChip(
-                                        selected = obfs == mode,
-                                        onClick = { obfs = mode },
-                                        label = { Text(mode) },
-                                    )
-                                }
-                            }
-
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                OutlinedTextField(
-                                    value = fecDataShardsText,
-                                    onValueChange = { fecDataShardsText = it.filter(Char::isDigit) },
-                                    label = { Text(stringResource(R.string.field_fec_data_shards)) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
-                                )
-                                OutlinedTextField(
-                                    value = fecInterleaveText,
-                                    onValueChange = { fecInterleaveText = it.filter(Char::isDigit) },
-                                    label = { Text(stringResource(R.string.field_fec_interleave)) },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Peers
+                // Tier 1: Peers (essential fields visible, PSK/Keepalive/FEC policy folded)
                 itemsIndexed(peers, key = { _, peer -> peer.id }) { index, peer ->
                     PeerEditorCard(
                         index = index,
+                        totalPeers = peers.size,
                         peer = peer,
                         canRemove = peers.size > 1,
                         onChange = { updated ->
@@ -495,7 +432,76 @@ fun TunnelEditorScreen(
                     ) {
                         Icon(Icons.Outlined.Add, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.action_add_peer))
+                        Text(
+                            text = stringResource(R.string.action_add_peer),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
+                    }
+                }
+
+                // Tier 3 (Collapsible): wg-quic transport directives
+                item(key = "transport_advanced") {
+                    CollapsibleCard(
+                        title = stringResource(R.string.editor_advanced_transport),
+                        subtitle = "$congestion · FEC $fec · $obfs",
+                    ) {
+                        Text(stringResource(R.string.label_congestion), style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("auto", "model", "reno", "cubic").forEach { mode ->
+                                FilterChip(
+                                    selected = congestion == mode,
+                                    onClick = { congestion = mode },
+                                    label = { Text(mode, maxLines = 1, softWrap = false) },
+                                )
+                            }
+                        }
+
+                        Text(stringResource(R.string.label_fec), style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("auto", "off").forEach { mode ->
+                                FilterChip(
+                                    selected = fec == mode,
+                                    onClick = { fec = mode },
+                                    label = { Text(mode, maxLines = 1, softWrap = false) },
+                                )
+                            }
+                        }
+
+                        Text(stringResource(R.string.label_obfs), style = MaterialTheme.typography.labelMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("salamander", "none").forEach { mode ->
+                                FilterChip(
+                                    selected = obfs == mode,
+                                    onClick = { obfs = mode },
+                                    label = { Text(mode, maxLines = 1, softWrap = false) },
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            OutlinedTextField(
+                                value = fecDataShardsText,
+                                onValueChange = { fecDataShardsText = it.filter(Char::isDigit) },
+                                label = { Text(stringResource(R.string.field_fec_data_shards), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                placeholder = { Text("1-32") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                            OutlinedTextField(
+                                value = fecInterleaveText,
+                                onValueChange = { fecInterleaveText = it.filter(Char::isDigit) },
+                                label = { Text(stringResource(R.string.field_fec_interleave), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                placeholder = { Text("1-4") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                     Spacer(Modifier.height(24.dp))
                 }
@@ -508,6 +514,7 @@ fun TunnelEditorScreen(
 @Composable
 private fun PeerEditorCard(
     index: Int,
+    totalPeers: Int,
     peer: PeerConfig,
     canRemove: Boolean,
     onChange: (PeerConfig) -> Unit,
@@ -532,7 +539,11 @@ private fun PeerEditorCard(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = stringResource(R.string.peer_header, index + 1),
+                    text = if (totalPeers > 1) {
+                        stringResource(R.string.peer_header, index + 1)
+                    } else {
+                        stringResource(R.string.detail_section_peers)
+                    },
                     style = MaterialTheme.typography.titleMedium,
                 )
                 if (canRemove) {
@@ -546,6 +557,8 @@ private fun PeerEditorCard(
                         Text(
                             text = stringResource(R.string.action_remove_peer),
                             color = MaterialTheme.colorScheme.error,
+                            maxLines = 1,
+                            softWrap = false,
                         )
                     }
                 }
@@ -557,19 +570,6 @@ private fun PeerEditorCard(
                 label = { Text(stringResource(R.string.field_peer_public_key)) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = peer.presharedKey,
-                onValueChange = { onChange(peer.copy(presharedKey = it)) },
-                label = { Text(stringResource(R.string.field_preshared_key)) },
-                singleLine = true,
-                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                trailingIcon = {
-                    IconButton(onClick = { onChange(peer.copy(presharedKey = WgQuicNative.generatePresharedKey())) }) {
-                        Icon(Icons.Outlined.AutoFixHigh, stringResource(R.string.cd_generate_key))
-                    }
-                },
                 modifier = Modifier.fillMaxWidth(),
             )
             OutlinedTextField(
@@ -591,28 +591,45 @@ private fun PeerEditorCard(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(
-                value = keepaliveInput,
-                onValueChange = { text ->
-                    val digits = text.filter(Char::isDigit)
-                    keepaliveInput = digits
-                    onChange(peer.copy(persistentKeepalive = digits.toIntOrNull()))
-                },
-                label = { Text(stringResource(R.string.label_keepalive)) },
-                placeholder = { Text(stringResource(R.string.field_keepalive_hint)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
-            Text(stringResource(R.string.label_fec_policy), style = MaterialTheme.typography.labelMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("latency", "balanced", "throughput").forEach { policy ->
-                    FilterChip(
-                        selected = peer.fecPolicy == policy,
-                        onClick = { onChange(peer.copy(fecPolicy = policy)) },
-                        label = { Text(policy) },
-                    )
+            InlineCollapsibleSection(
+                title = stringResource(R.string.editor_advanced_peer),
+            ) {
+                OutlinedTextField(
+                    value = peer.presharedKey,
+                    onValueChange = { onChange(peer.copy(presharedKey = it)) },
+                    label = { Text(stringResource(R.string.field_preshared_key)) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                    trailingIcon = {
+                        IconButton(onClick = { onChange(peer.copy(presharedKey = WgQuicNative.generatePresharedKey())) }) {
+                            Icon(Icons.Outlined.AutoFixHigh, stringResource(R.string.cd_generate_key))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = keepaliveInput,
+                    onValueChange = { text ->
+                        val digits = text.filter(Char::isDigit)
+                        keepaliveInput = digits
+                        onChange(peer.copy(persistentKeepalive = digits.toIntOrNull()))
+                    },
+                    label = { Text(stringResource(R.string.label_keepalive)) },
+                    placeholder = { Text(stringResource(R.string.field_keepalive_hint)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(stringResource(R.string.label_fec_policy), style = MaterialTheme.typography.labelMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("latency", "balanced", "throughput").forEach { policy ->
+                        FilterChip(
+                            selected = peer.fecPolicy == policy,
+                            onClick = { onChange(peer.copy(fecPolicy = policy)) },
+                            label = { Text(policy, maxLines = 1, softWrap = false) },
+                        )
+                    }
                 }
             }
         }

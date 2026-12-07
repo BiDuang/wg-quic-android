@@ -33,6 +33,7 @@ import io.github.wgquic.android.model.AppLanguage
 import io.github.wgquic.android.model.AppSettings
 import io.github.wgquic.android.model.ThemeMode
 import io.github.wgquic.android.nativebridge.WgQuicNative
+import io.github.wgquic.android.ui.components.CollapsibleCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,9 +59,9 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Appearance & Language
+            // Tier 1: Appearance & Language
             item(key = "appearance_card") {
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -98,6 +99,7 @@ fun SettingsScreen(
                                         Text(
                                             text = stringResource(labelRes),
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
@@ -136,6 +138,7 @@ fun SettingsScreen(
                                         Text(
                                             text = stringResource(labelRes),
                                             maxLines = 1,
+                                            softWrap = false,
                                             overflow = TextOverflow.Ellipsis,
                                         )
                                     }
@@ -146,8 +149,8 @@ fun SettingsScreen(
                 }
             }
 
-            // VPN & Engine
-            item(key = "vpn_card") {
+            // Tier 2: Connection behavior
+            item(key = "connection_card") {
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -159,7 +162,7 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         Text(
-                            text = stringResource(R.string.settings_section_vpn),
+                            text = stringResource(R.string.settings_section_connection),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -176,25 +179,32 @@ fun SettingsScreen(
                             checked = settings.restoreOnBoot,
                             onCheckedChange = onSetRestoreOnBoot,
                         )
-                        HorizontalDivider()
-                        ToggleSettingRow(
-                            title = stringResource(R.string.setting_disable_tun_offload),
-                            subtitle = stringResource(R.string.setting_disable_tun_offload_desc),
-                            checked = settings.disableTunOffload,
-                            onCheckedChange = onSetDisableTunOffload,
-                        )
-                        HorizontalDivider()
-                        ToggleSettingRow(
-                            title = stringResource(R.string.setting_debug_logging),
-                            subtitle = stringResource(R.string.setting_debug_logging_desc),
-                            checked = settings.verboseLogging,
-                            onCheckedChange = onSetVerboseLogging,
-                        )
                     }
                 }
             }
 
-            // About
+            // Tier 3 (Collapsible): Advanced engine / troubleshooting options
+            item(key = "advanced_card") {
+                CollapsibleCard(
+                    title = stringResource(R.string.settings_section_advanced),
+                ) {
+                    ToggleSettingRow(
+                        title = stringResource(R.string.setting_disable_tun_offload),
+                        subtitle = stringResource(R.string.setting_disable_tun_offload_desc),
+                        checked = settings.disableTunOffload,
+                        onCheckedChange = onSetDisableTunOffload,
+                    )
+                    HorizontalDivider()
+                    ToggleSettingRow(
+                        title = stringResource(R.string.setting_debug_logging),
+                        subtitle = stringResource(R.string.setting_debug_logging_desc),
+                        checked = settings.verboseLogging,
+                        onCheckedChange = onSetVerboseLogging,
+                    )
+                }
+            }
+
+            // Tier 4: About (compact)
             item(key = "about_card") {
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -213,10 +223,6 @@ fun SettingsScreen(
                         )
                         AboutRow(stringResource(R.string.about_version), BuildConfig.VERSION_NAME)
                         AboutRow(stringResource(R.string.about_native_engine), WgQuicNative.version())
-                        AboutRow(
-                            stringResource(R.string.about_upstream),
-                            stringResource(R.string.about_upstream_value),
-                        )
                     }
                 }
             }
@@ -255,10 +261,14 @@ private fun ToggleSettingRow(
 
 @Composable
 private fun AboutRow(label: String, value: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Text(
             text = label,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(

@@ -131,7 +131,11 @@ fun AppSelectorScreen(
                     ) {
                         Icon(Icons.Outlined.Check, contentDescription = null)
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.action_save))
+                        Text(
+                            text = stringResource(R.string.action_save),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 },
             )
@@ -163,6 +167,7 @@ fun AppSelectorScreen(
                             Text(
                                 text = stringResource(labelRes),
                                 maxLines = 1,
+                                softWrap = false,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }

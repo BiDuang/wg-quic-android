@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -41,7 +43,6 @@ import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.VpnKey
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -186,8 +187,14 @@ fun TunnelListScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { showAddSheet = true },
-                icon = { Icon(Icons.Outlined.Add, contentDescription = stringResource(R.string.cd_add_tunnel)) },
-                text = { Text(stringResource(R.string.cd_add_tunnel)) },
+                icon = { Icon(Icons.Outlined.Add, contentDescription = null) },
+                text = {
+                    Text(
+                        text = stringResource(R.string.cd_add_tunnel),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                },
             )
         },
     ) { innerPadding ->
@@ -259,19 +266,19 @@ fun TunnelListScreen(
                     .padding(bottom = 24.dp),
             ) {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.action_create_manual)) },
-                    leadingContent = { Icon(Icons.Outlined.Edit, contentDescription = null) },
-                    modifier = Modifier.clickable {
-                        showAddSheet = false
-                        onCreateNew()
-                    },
-                )
-                ListItem(
                     headlineContent = { Text(stringResource(R.string.action_import_file)) },
                     leadingContent = { Icon(Icons.Outlined.FileOpen, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showAddSheet = false
                         importFileLauncher.launch(arrayOf("*/*"))
+                    },
+                )
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.action_scan_qr)) },
+                    leadingContent = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        showAddSheet = false
+                        onScanQr()
                     },
                 )
                 ListItem(
@@ -308,11 +315,11 @@ fun TunnelListScreen(
                     },
                 )
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.action_scan_qr)) },
-                    leadingContent = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null) },
+                    headlineContent = { Text(stringResource(R.string.action_create_manual)) },
+                    leadingContent = { Icon(Icons.Outlined.Edit, contentDescription = null) },
                     modifier = Modifier.clickable {
                         showAddSheet = false
-                        onScanQr()
+                        onCreateNew()
                     },
                 )
             }
@@ -334,12 +341,18 @@ fun TunnelListScreen(
                     Text(
                         text = stringResource(R.string.action_delete),
                         color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
                     )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteCandidate = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(
+                        text = stringResource(R.string.action_cancel),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             },
         )
@@ -388,12 +401,12 @@ fun TunnelListScreen(
                         }
                     }
                 ) {
-                    Text(stringResource(R.string.cd_copy))
+                    Text(stringResource(R.string.cd_copy), maxLines = 1, softWrap = false)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { qrCandidate = null }) {
-                    Text(stringResource(R.string.action_cancel))
+                    Text(stringResource(R.string.action_cancel), maxLines = 1, softWrap = false)
                 }
             },
         )
@@ -421,17 +434,17 @@ private fun ConnectionHeroCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(enabled = runtime.activeTunnelId != null, onClick = onInspect),
         color = containerColor,
-        shape = RoundedCornerShape(24.dp),
-        tonalElevation = if (isActive) 3.dp else 1.dp,
+        shape = RoundedCornerShape(22.dp),
+        tonalElevation = if (isActive) 2.dp else 1.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -444,52 +457,50 @@ private fun ConnectionHeroCard(
                         onClick = onDisconnect,
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
                     ) {
-                        Text(stringResource(R.string.action_disconnect))
+                        Text(
+                            text = stringResource(R.string.action_disconnect),
+                            maxLines = 1,
+                            softWrap = false,
+                        )
                     }
                 }
             }
 
-            Text(
-                text = if (isActive && !runtime.activeTunnelName.isNullOrBlank()) {
-                    stringResource(R.string.banner_active_tunnel, runtime.activeTunnelName)
-                } else {
-                    stringResource(R.string.banner_no_active_tunnel)
-                },
-                style = MaterialTheme.typography.titleLarge,
-                color = contentColor,
-            )
+            if (isActive && !runtime.activeTunnelName.isNullOrBlank()) {
+                Text(
+                    text = runtime.activeTunnelName,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else if (runtime.state == ConnectionState.DISCONNECTED) {
+                Text(
+                    text = stringResource(R.string.banner_no_active_tunnel),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             AnimatedVisibility(visible = runtime.state == ConnectionState.CONNECTED) {
                 val rxTotal = runtime.status?.stats?.wgRxBytes ?: 0L
                 val txTotal = runtime.status?.stats?.wgTxBytes ?: 0L
                 val rttUs = runtime.status?.stats?.quicSmoothedRttUs ?: 0L
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Text(
-                            text = "↓ ${Formatters.formatRate(runtime.rxBytesPerSec)} (${Formatters.formatBytes(rxTotal)})",
-                            style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                            color = contentColor,
-                        )
-                        if (rttUs > 0L) {
-                            Text(
-                                text = "RTT ${Formatters.formatRttUs(rttUs)}",
-                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
-                                color = contentColor,
-                            )
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "↑ ${Formatters.formatRate(runtime.txBytesPerSec)} (${Formatters.formatBytes(txTotal)})",
-                        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                        text = "↓ ${Formatters.formatRate(runtime.rxBytesPerSec)} · ${Formatters.formatBytes(rxTotal)}",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
                         color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = stringResource(R.string.banner_tap_to_inspect),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = contentColor.copy(alpha = 0.78f),
+                        text = "↑ ${Formatters.formatRate(runtime.txBytesPerSec)} · ${Formatters.formatBytes(txTotal)}" +
+                            if (rttUs > 0L) "  ·  ${Formatters.formatRttUs(rttUs)}" else "",
+                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        color = contentColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -515,7 +526,7 @@ private fun NativeEngineMissingCard() {
         Row(
             modifier = Modifier.padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
                 imageVector = Icons.Outlined.WarningAmber,
@@ -558,14 +569,14 @@ private fun TunnelCard(
     ElevatedCard(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = if (isChecked) 3.dp else 1.dp),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -575,7 +586,7 @@ private fun TunnelCard(
                     imageVector = Icons.Outlined.VpnKey,
                     contentDescription = null,
                     tint = if (isChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(20.dp),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -586,13 +597,18 @@ private fun TunnelCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = "$primaryEndpoint · ${stringResource(R.string.peer_count_format, tunnel.config.peers.size)}",
+                        text = if (tunnel.config.peers.size > 1) {
+                            "$primaryEndpoint · ${stringResource(R.string.peer_count_format, tunnel.config.peers.size)}"
+                        } else {
+                            primaryEndpoint
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                Spacer(Modifier.width(8.dp))
                 Switch(
                     checked = isChecked,
                     onCheckedChange = { onToggle() },
@@ -645,32 +661,19 @@ private fun TunnelCard(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(
-                    onClick = onClick,
-                    label = { Text("QUIC · ${tunnel.config.transport.congestion}", style = MaterialTheme.typography.labelSmall) },
-                )
-                AssistChip(
-                    onClick = onClick,
-                    label = { Text("FEC ${tunnel.config.transport.fec}", style = MaterialTheme.typography.labelSmall) },
-                )
-                AssistChip(
-                    onClick = onClick,
-                    label = { Text(tunnel.config.transport.obfs, style = MaterialTheme.typography.labelSmall) },
-                )
-            }
-
             if (!errorMessage.isNullOrBlank()) {
                 Text(
                     text = errorMessage,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(end = 10.dp),
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EmptyTunnelsState(
     onCreate: () -> Unit,
@@ -680,23 +683,23 @@ private fun EmptyTunnelsState(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp),
+            .padding(top = 8.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(22.dp),
         tonalElevation = 1.dp,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 32.dp),
+                .padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Shield,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(44.dp),
             )
             Text(
                 text = stringResource(R.string.tunnels_empty_title),
@@ -708,18 +711,31 @@ private fun EmptyTunnelsState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onCreate) {
-                    Text(stringResource(R.string.action_create_manual))
-                }
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 FilledTonalButton(onClick = onImportFile) {
-                    Text(stringResource(R.string.action_import_file))
+                    Text(
+                        text = stringResource(R.string.action_import_file),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                FilledTonalButton(onClick = onScanQr) {
+                    Text(
+                        text = stringResource(R.string.action_scan_qr),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
-            TextButton(onClick = onScanQr) {
-                Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.action_scan_qr))
+            TextButton(onClick = onCreate) {
+                Text(
+                    text = stringResource(R.string.action_create_manual),
+                    maxLines = 1,
+                    softWrap = false,
+                )
             }
         }
     }

@@ -3,6 +3,7 @@ package io.github.wgquic.android.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Edit
@@ -29,7 +31,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -53,6 +54,7 @@ import io.github.wgquic.android.model.SavedTunnel
 import io.github.wgquic.android.model.SplitTunnelMode
 import io.github.wgquic.android.model.TunnelRuntimeSnapshot
 import io.github.wgquic.android.nativebridge.WgQuicNative
+import io.github.wgquic.android.ui.components.CollapsibleCard
 import io.github.wgquic.android.ui.components.Formatters
 import io.github.wgquic.android.ui.components.MetricCard
 import io.github.wgquic.android.ui.components.StatusBadge
@@ -145,9 +147,9 @@ fun TunnelDetailScreen(
                 .fillMaxSize()
                 .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Connection control header
+            // Tier 1: Connection control
             item(key = "control_header") {
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -189,9 +191,11 @@ fun TunnelDetailScreen(
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Text(
-                                    stringResource(
+                                    text = stringResource(
                                         if (active) R.string.action_disconnect else R.string.action_connect
-                                    )
+                                    ),
+                                    maxLines = 1,
+                                    softWrap = false,
                                 )
                             }
                             if (effectiveState == ConnectionState.CONNECTED) {
@@ -203,11 +207,16 @@ fun TunnelDetailScreen(
                                                 context.getString(R.string.msg_redial_sent)
                                             )
                                         }
-                                    }
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                                 ) {
                                     Icon(Icons.Outlined.Refresh, contentDescription = null)
                                     Spacer(Modifier.width(6.dp))
-                                    Text(stringResource(R.string.action_redial))
+                                    Text(
+                                        text = stringResource(R.string.action_redial),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                    )
                                 }
                             }
                         }
@@ -215,9 +224,9 @@ fun TunnelDetailScreen(
                 }
             }
 
-            // Live QUIC & FEC telemetry grid when connected
+            // Tier 1: Primary live metrics (Down / Up / RTT / FEC fixed)
             if (liveStatus != null) {
-                item(key = "telemetry_grid") {
+                item(key = "primary_metrics") {
                     val stats = liveStatus.stats
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
@@ -250,23 +259,6 @@ fun TunnelDetailScreen(
                             MetricCard(
                                 label = stringResource(R.string.metric_fec_recovered),
                                 value = stats.fecRecovered.toString(),
-                                subtitle = "${stringResource(R.string.metric_parity)}: ${stats.fecCurrentParityShards}",
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            MetricCard(
-                                label = stringResource(R.string.metric_loss_est),
-                                value = Formatters.formatLossPpm(stats.fecLossEstimatePpm),
-                                modifier = Modifier.weight(1f),
-                            )
-                            MetricCard(
-                                label = stringResource(R.string.metric_cwnd),
-                                value = Formatters.formatBytes(stats.quicCwndBytes),
-                                subtitle = "${stringResource(R.string.metric_sessions)}: ${stats.activeSessions}",
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -274,82 +266,19 @@ fun TunnelDetailScreen(
                 }
             }
 
-            // Interface section
-            item(key = "interface_card") {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.detail_section_interface),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        if (derivedPubKey.isNotBlank()) {
-                            DetailRow(
-                                label = stringResource(R.string.label_public_key),
-                                value = derivedPubKey,
-                                monospace = true,
-                                onCopy = { copyToClipboard("PublicKey", derivedPubKey) },
-                            )
-                        }
-                        DetailRow(
-                            label = stringResource(R.string.label_addresses),
-                            value = tunnel.config.iface.addresses.joinToString(", ").ifBlank { "—" },
-                            monospace = true,
-                        )
-                        if (tunnel.config.iface.dns.isNotEmpty()) {
-                            DetailRow(
-                                label = stringResource(R.string.label_dns),
-                                value = tunnel.config.iface.dns.joinToString(", "),
-                                monospace = true,
-                            )
-                        }
-                        DetailRow(
-                            label = stringResource(R.string.label_mtu),
-                            value = tunnel.config.effectiveMtu().toString(),
-                        )
-                        tunnel.config.iface.listenPort?.takeIf { it > 0 }?.let { port ->
-                            DetailRow(
-                                label = stringResource(R.string.label_listen_port),
-                                value = port.toString(),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // wg-quic transport section
-            item(key = "transport_card") {
-                ElevatedCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.detail_section_transport),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        DetailRow(stringResource(R.string.label_carrier), tunnel.config.transport.carrier)
-                        DetailRow(stringResource(R.string.label_congestion), tunnel.config.transport.congestion)
-                        DetailRow(stringResource(R.string.label_fec), tunnel.config.transport.fec)
-                        DetailRow(stringResource(R.string.label_obfs), tunnel.config.transport.obfs)
-                    }
-                }
-            }
-
-            // Split Tunneling section
+            // Tier 2: App Routing (full-row clickable, zero button overflow)
             item(key = "split_tunnel_card") {
+                val splitDesc = when (tunnel.splitTunnel.mode) {
+                    SplitTunnelMode.ALL -> stringResource(R.string.split_mode_all)
+                    SplitTunnelMode.EXCLUDE -> stringResource(
+                        R.string.split_mode_exclude,
+                        tunnel.splitTunnel.packages.size,
+                    )
+                    SplitTunnelMode.INCLUDE -> stringResource(
+                        R.string.split_mode_include,
+                        tunnel.splitTunnel.packages.size,
+                    )
+                }
                 ElevatedCard(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(20.dp),
@@ -357,61 +286,124 @@ fun TunnelDetailScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .clickable { onConfigureApps(tunnel.id) }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Apps,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                        Spacer(Modifier.width(12.dp))
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
                             Text(
                                 text = stringResource(R.string.detail_section_split_tunnel),
                                 style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
-                            val desc = when (tunnel.splitTunnel.mode) {
-                                SplitTunnelMode.ALL -> stringResource(R.string.split_mode_all)
-                                SplitTunnelMode.EXCLUDE -> stringResource(
-                                    R.string.split_mode_exclude,
-                                    tunnel.splitTunnel.packages.size,
-                                )
-                                SplitTunnelMode.INCLUDE -> stringResource(
-                                    R.string.split_mode_include,
-                                    tunnel.splitTunnel.packages.size,
-                                )
-                            }
                             Text(
-                                text = desc,
+                                text = splitDesc,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        OutlinedButton(onClick = { onConfigureApps(tunnel.id) }) {
-                            Icon(Icons.Outlined.Apps, contentDescription = null)
-                            Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.action_configure_apps))
-                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            contentDescription = stringResource(R.string.action_configure),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }
 
-            // Peers section
-            item(key = "peers_header") {
-                Text(
-                    text = stringResource(R.string.detail_section_peers),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
-
+            // Tier 2: Peers
             itemsIndexed(tunnel.config.peers, key = { _, peer -> peer.id }) { idx, peer ->
                 val telemetry = liveStatus?.peers?.firstOrNull { it.publicKey == peer.publicKey }
                 PeerDetailCard(
                     index = idx + 1,
+                    totalPeers = tunnel.config.peers.size,
                     peer = peer,
                     telemetry = telemetry,
                     onCopyKey = { copyToClipboard("PeerPublicKey", peer.publicKey) },
                 )
+            }
+
+            // Tier 3 (Collapsible): Advanced live QUIC / FEC metrics
+            if (liveStatus != null) {
+                item(key = "advanced_telemetry") {
+                    val stats = liveStatus.stats
+                    CollapsibleCard(
+                        title = stringResource(R.string.detail_advanced_telemetry),
+                        subtitle = "${stringResource(R.string.metric_loss_est)} ${Formatters.formatLossPpm(stats.fecLossEstimatePpm)} · CWND ${Formatters.formatBytes(stats.quicCwndBytes)}",
+                    ) {
+                        DetailRow(
+                            label = stringResource(R.string.metric_loss_est),
+                            value = Formatters.formatLossPpm(stats.fecLossEstimatePpm),
+                            monospace = true,
+                        )
+                        DetailRow(
+                            label = stringResource(R.string.metric_parity),
+                            value = stats.fecCurrentParityShards.toString(),
+                            monospace = true,
+                        )
+                        DetailRow(
+                            label = stringResource(R.string.metric_cwnd),
+                            value = Formatters.formatBytes(stats.quicCwndBytes),
+                            monospace = true,
+                        )
+                        DetailRow(
+                            label = stringResource(R.string.metric_sessions),
+                            value = stats.activeSessions.toString(),
+                            monospace = true,
+                        )
+                    }
+                }
+            }
+
+            // Tier 3 (Collapsible): Interface & Transport details
+            item(key = "advanced_config") {
+                val addrSummary = tunnel.config.iface.addresses.firstOrNull() ?: "—"
+                val transportSummary = "${tunnel.config.transport.congestion} / FEC ${tunnel.config.transport.fec} / ${tunnel.config.transport.obfs}"
+                CollapsibleCard(
+                    title = stringResource(R.string.detail_advanced_config),
+                    subtitle = "$addrSummary · $transportSummary",
+                ) {
+                    if (derivedPubKey.isNotBlank()) {
+                        DetailRow(
+                            label = stringResource(R.string.label_public_key),
+                            value = Formatters.shortenKey(derivedPubKey),
+                            monospace = true,
+                            onCopy = { copyToClipboard("PublicKey", derivedPubKey) },
+                        )
+                    }
+                    DetailRow(
+                        label = stringResource(R.string.label_addresses),
+                        value = tunnel.config.iface.addresses.joinToString(", ").ifBlank { "—" },
+                        monospace = true,
+                    )
+                    if (tunnel.config.iface.dns.isNotEmpty()) {
+                        DetailRow(
+                            label = stringResource(R.string.label_dns),
+                            value = tunnel.config.iface.dns.joinToString(", "),
+                            monospace = true,
+                        )
+                    }
+                    DetailRow(
+                        label = stringResource(R.string.label_mtu),
+                        value = tunnel.config.effectiveMtu().toString(),
+                    )
+                    HorizontalDivider()
+                    DetailRow(stringResource(R.string.label_congestion), tunnel.config.transport.congestion)
+                    DetailRow(stringResource(R.string.label_fec), tunnel.config.transport.fec)
+                    DetailRow(stringResource(R.string.label_obfs), tunnel.config.transport.obfs)
+                }
             }
         }
     }
@@ -420,6 +412,7 @@ fun TunnelDetailScreen(
 @Composable
 private fun PeerDetailCard(
     index: Int,
+    totalPeers: Int,
     peer: PeerConfig,
     telemetry: PeerTelemetry?,
     onCopyKey: () -> Unit,
@@ -435,15 +428,12 @@ private fun PeerDetailCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
-                text = stringResource(R.string.peer_header, index),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            DetailRow(
-                label = stringResource(R.string.label_public_key),
-                value = Formatters.shortenKey(peer.publicKey),
-                monospace = true,
-                onCopy = onCopyKey,
+                text = if (totalPeers > 1) {
+                    stringResource(R.string.peer_header, index)
+                } else {
+                    stringResource(R.string.detail_section_peers)
+                },
+                style = MaterialTheme.typography.titleMedium,
             )
             DetailRow(
                 label = stringResource(R.string.label_endpoint),
@@ -456,26 +446,18 @@ private fun PeerDetailCard(
                 monospace = true,
             )
             DetailRow(
-                label = stringResource(R.string.label_fec_policy),
-                value = peer.fecPolicy,
+                label = stringResource(R.string.label_public_key),
+                value = Formatters.shortenKey(peer.publicKey),
+                monospace = true,
+                onCopy = onCopyKey,
             )
-            peer.persistentKeepalive?.takeIf { it > 0 }?.let { ka ->
-                DetailRow(
-                    label = stringResource(R.string.label_keepalive),
-                    value = stringResource(R.string.label_keepalive_seconds, ka),
-                )
-            }
             if (telemetry != null) {
                 HorizontalDivider()
-                DetailRow(
-                    label = stringResource(R.string.label_session_state),
-                    value = telemetry.session,
-                )
                 val handshakeText = Formatters.formatHandshakeAge(telemetry.latestHandshake)
                     .ifBlank { stringResource(R.string.label_never) }
                 DetailRow(
                     label = stringResource(R.string.label_latest_handshake),
-                    value = handshakeText,
+                    value = "$handshakeText · ${telemetry.session}",
                 )
                 DetailRow(
                     label = stringResource(R.string.label_transfer),

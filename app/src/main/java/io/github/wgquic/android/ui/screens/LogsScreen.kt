@@ -144,13 +144,13 @@ fun LogsScreen(
                     FilterChip(
                         selected = levelFilter == null,
                         onClick = { levelFilter = null },
-                        label = { Text("ALL") },
+                        label = { Text("ALL", maxLines = 1, softWrap = false) },
                     )
                     listOf(LogLevel.INFO, LogLevel.WARN, LogLevel.ERROR).forEach { lvl ->
                         FilterChip(
                             selected = levelFilter == lvl,
                             onClick = { levelFilter = if (levelFilter == lvl) null else lvl },
-                            label = { Text(lvl.name) },
+                            label = { Text(lvl.name, maxLines = 1, softWrap = false) },
                         )
                     }
                 }

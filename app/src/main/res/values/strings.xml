@@ -7,184 +7,182 @@
     <string name="nav_logs">Logs</string>
     <string name="nav_settings">Settings</string>
     <string name="cd_back">Back</string>
-    <string name="cd_add_tunnel">Add tunnel</string>
-    <string name="cd_more_options">More options</string>
+    <string name="cd_add_tunnel">Add</string>
+    <string name="cd_more_options">More</string>
     <string name="cd_copy">Copy</string>
-    <string name="cd_generate_key">Generate key</string>
-    <string name="cd_toggle_visibility">Toggle key visibility</string>
+    <string name="cd_generate_key">Generate</string>
+    <string name="cd_toggle_visibility">Show or hide</string>
     <string name="cd_delete">Delete</string>
 
     <!-- Connection States -->
     <string name="state_connected">Connected</string>
-    <string name="state_connecting">Connecting…</string>
-    <string name="state_disconnecting">Disconnecting…</string>
+    <string name="state_connecting">Connecting</string>
+    <string name="state_disconnecting">Disconnecting</string>
     <string name="state_disconnected">Disconnected</string>
     <string name="state_error">Error</string>
 
-    <!-- Tunnel List -->
-    <string name="tunnels_empty_title">No tunnels configured</string>
-    <string name="tunnels_empty_subtitle">Create a new wg-quic profile, import a .conf file, or scan a QR code to connect securely.</string>
-    <string name="action_create_manual">Create from scratch</string>
-    <string name="action_import_file">Import .conf file</string>
-    <string name="action_import_clipboard">Import from clipboard</string>
-    <string name="action_scan_qr">Scan QR code</string>
+    <!-- Actions -->
+    <string name="action_create_manual">Create manually</string>
+    <string name="action_import_file">Import file</string>
+    <string name="action_import_clipboard">From clipboard</string>
+    <string name="action_scan_qr">Scan QR</string>
     <string name="action_disconnect">Disconnect</string>
     <string name="action_connect">Connect</string>
     <string name="action_edit">Edit</string>
     <string name="action_duplicate">Duplicate</string>
-    <string name="action_export">Export .conf</string>
-    <string name="action_show_qr">Show QR code</string>
+    <string name="action_export">Export</string>
+    <string name="action_show_qr">QR code</string>
     <string name="action_delete">Delete</string>
     <string name="action_save">Save</string>
     <string name="action_cancel">Cancel</string>
-    <string name="action_confirm">Confirm</string>
-    <string name="action_refresh">Refresh</string>
     <string name="action_redial">Reconnect</string>
     <string name="action_clear">Clear</string>
-    <string name="action_copy_all">Copy all</string>
+    <string name="action_copy_all">Copy</string>
     <string name="action_share">Share</string>
-    <string name="banner_active_tunnel">Active: %1$s</string>
-    <string name="banner_no_active_tunnel">VPN protection is off</string>
-    <string name="banner_tap_to_inspect">Tap to inspect live QUIC &amp; FEC telemetry</string>
+    <string name="action_configure">Manage</string>
+    <string name="action_add_peer">Add peer</string>
+    <string name="action_remove_peer">Remove</string>
+
+    <!-- Tunnel List -->
+    <string name="tunnels_empty_title">No tunnels</string>
+    <string name="tunnels_empty_subtitle">Import a .conf file or scan a QR code to get started.</string>
+    <string name="banner_no_active_tunnel">Not connected</string>
+    <string name="banner_tap_to_inspect">Tap for details</string>
     <string name="peer_count_format">%1$d peer(s)</string>
     <string name="delete_tunnel_title">Delete tunnel?</string>
-    <string name="delete_tunnel_message">\"%1$s\" and its keys will be permanently removed from this device.</string>
-    <string name="qr_dialog_title">Tunnel QR Code</string>
-    <string name="qr_dialog_warning">Contains private key — only share with trusted devices.</string>
-    <string name="native_lib_missing_title">Native wg-quic engine not bundled</string>
-    <string name="native_lib_missing_desc">Run scripts/build-native.ps1 (or build-native.sh) to compile libwgquic.so before connecting.</string>
+    <string name="delete_tunnel_message">Remove \"%1$s\"?</string>
+    <string name="qr_dialog_title">QR Code</string>
+    <string name="qr_dialog_warning">Contains private key</string>
+    <string name="native_lib_missing_title">Native library missing</string>
+    <string name="native_lib_missing_desc">Build libwgquic.so before connecting.</string>
 
     <!-- Tunnel Detail -->
-    <string name="detail_title">Tunnel Details</string>
-    <string name="detail_section_status">Connection &amp; Transport</string>
+    <string name="detail_title">Details</string>
+    <string name="detail_section_status">Status</string>
     <string name="detail_section_interface">Interface</string>
-    <string name="detail_section_transport">QUIC / FEC / Obfuscation</string>
+    <string name="detail_section_transport">Transport</string>
     <string name="detail_section_peers">Peers</string>
-    <string name="detail_section_split_tunnel">App Routing</string>
-    <string name="metric_rx">Received</string>
-    <string name="metric_tx">Sent</string>
-    <string name="metric_rtt">Smoothed RTT</string>
-    <string name="metric_fec_recovered">FEC Recovered</string>
-    <string name="metric_loss_est">Loss Estimate</string>
-    <string name="metric_parity">Parity Shards</string>
-    <string name="metric_sessions">Active Sessions</string>
-    <string name="metric_cwnd">Congestion Window</string>
+    <string name="detail_section_split_tunnel">App routing</string>
+    <string name="detail_advanced_telemetry">Advanced metrics</string>
+    <string name="detail_advanced_config">Interface &amp; transport</string>
+    <string name="metric_rx">Down</string>
+    <string name="metric_tx">Up</string>
+    <string name="metric_rtt">RTT</string>
+    <string name="metric_fec_recovered">FEC fixed</string>
+    <string name="metric_loss_est">Loss</string>
+    <string name="metric_parity">Parity</string>
+    <string name="metric_sessions">Sessions</string>
+    <string name="metric_cwnd">CWND</string>
     <string name="label_public_key">Public key</string>
-    <string name="label_addresses">Addresses</string>
+    <string name="label_addresses">Address</string>
     <string name="label_dns">DNS</string>
     <string name="label_mtu">MTU</string>
-    <string name="label_listen_port">Listen port</string>
     <string name="label_endpoint">Endpoint</string>
     <string name="label_allowed_ips">Allowed IPs</string>
     <string name="label_keepalive">Keepalive</string>
-    <string name="label_keepalive_seconds">%1$d s</string>
-    <string name="label_latest_handshake">Latest handshake</string>
+    <string name="label_keepalive_seconds">%1$ds</string>
+    <string name="label_latest_handshake">Handshake</string>
     <string name="label_never">Never</string>
     <string name="label_transfer">Transfer</string>
     <string name="label_session_state">Session</string>
-    <string name="label_carrier">Carrier</string>
     <string name="label_congestion">Congestion</string>
-    <string name="label_fec">Adaptive FEC</string>
+    <string name="label_fec">FEC</string>
     <string name="label_obfs">Obfuscation</string>
-    <string name="label_fec_policy">Peer FEC profile</string>
-    <string name="split_mode_all">All apps use tunnel</string>
-    <string name="split_mode_exclude">Exclude %1$d app(s)</string>
-    <string name="split_mode_include">Only %1$d app(s) use tunnel</string>
-    <string name="action_configure_apps">Configure apps</string>
+    <string name="label_fec_policy">FEC profile</string>
+    <string name="split_mode_all">All apps</string>
+    <string name="split_mode_exclude">Excluded: %1$d</string>
+    <string name="split_mode_include">Selected: %1$d</string>
 
     <!-- Tunnel Editor -->
-    <string name="editor_new_title">New Tunnel</string>
-    <string name="editor_edit_title">Edit Tunnel</string>
+    <string name="editor_new_title">New tunnel</string>
+    <string name="editor_edit_title">Edit tunnel</string>
     <string name="editor_tab_form">Form</string>
-    <string name="editor_tab_raw">Raw .conf</string>
-    <string name="field_tunnel_name">Tunnel name</string>
+    <string name="editor_tab_raw">Raw</string>
+    <string name="editor_advanced_interface">DNS &amp; MTU</string>
+    <string name="editor_advanced_peer">Peer options</string>
+    <string name="editor_advanced_transport">Transport (wg-quic)</string>
+    <string name="field_tunnel_name">Name</string>
     <string name="field_private_key">Private key</string>
-    <string name="field_public_key_derived">Public key (derived)</string>
-    <string name="field_addresses_hint">e.g. 10.203.0.2/32</string>
-    <string name="field_dns_hint">e.g. 1.1.1.1, 223.5.5.5</string>
-    <string name="field_mtu_hint">1280 (default)</string>
-    <string name="field_listen_port_hint">Optional (0 = random)</string>
-    <string name="field_peer_public_key">Peer public key</string>
-    <string name="field_preshared_key">Preshared key (optional)</string>
-    <string name="field_endpoint_hint">host.example.com:51820 or IP:port</string>
-    <string name="field_allowed_ips_hint">e.g. 192.168.1.0/24, 10.203.0.0/24</string>
-    <string name="field_keepalive_hint">e.g. 25</string>
-    <string name="action_add_peer">Add peer</string>
-    <string name="action_remove_peer">Remove</string>
-    <string name="peer_header">Peer #%1$d</string>
-    <string name="transport_section_title">wg-quic Transport Directives</string>
-    <string name="field_fec_data_shards">FEC max data shards (1-32, blank=auto)</string>
-    <string name="field_fec_interleave">FEC min interleave (1-4, blank=auto)</string>
-    <string name="raw_conf_hint">Paste or edit standard wg-quic .conf text…</string>
+    <string name="field_public_key_derived">Public key</string>
+    <string name="field_addresses_hint">10.203.0.2/32</string>
+    <string name="field_dns_hint">1.1.1.1, 223.5.5.5</string>
+    <string name="field_mtu_hint">1280</string>
+    <string name="field_peer_public_key">Public key</string>
+    <string name="field_preshared_key">Preshared key</string>
+    <string name="field_endpoint_hint">host:port</string>
+    <string name="field_allowed_ips_hint">192.168.1.0/24, 10.203.0.0/24</string>
+    <string name="field_keepalive_hint">25</string>
+    <string name="peer_header">Peer %1$d</string>
+    <string name="field_fec_data_shards">Data shards</string>
+    <string name="field_fec_interleave">Interleave</string>
+    <string name="raw_conf_hint">Paste .conf text…</string>
 
     <!-- Split Tunneling / App Selector -->
-    <string name="apps_title">App Routing</string>
-    <string name="apps_search_hint">Search apps or package name…</string>
-    <string name="apps_show_system">Show system apps</string>
-    <string name="apps_mode_all">All apps</string>
-    <string name="apps_mode_exclude">Exclude selected</string>
-    <string name="apps_mode_include">Only selected</string>
+    <string name="apps_title">App routing</string>
+    <string name="apps_search_hint">Search apps…</string>
+    <string name="apps_show_system">System apps</string>
+    <string name="apps_mode_all">All</string>
+    <string name="apps_mode_exclude">Exclude</string>
+    <string name="apps_mode_include">Include</string>
     <string name="apps_selected_count">%1$d selected</string>
-    <string name="apps_self_excluded_note">wg-quic itself is always bypassed to prevent routing loops.</string>
+    <string name="apps_self_excluded_note">This app always bypasses VPN.</string>
 
     <!-- QR Scanner -->
-    <string name="qr_scan_title">Scan Configuration QR</string>
-    <string name="qr_scan_hint">Align a wg-quic / WireGuard .conf QR code within the frame</string>
-    <string name="qr_camera_permission_needed">Camera permission is required to scan QR codes.</string>
-    <string name="qr_grant_permission">Grant camera permission</string>
+    <string name="qr_scan_title">Scan QR</string>
+    <string name="qr_scan_hint">Point at a .conf QR code</string>
+    <string name="qr_camera_permission_needed">Camera permission is needed to scan QR codes.</string>
+    <string name="qr_grant_permission">Allow camera</string>
 
     <!-- Logs -->
-    <string name="logs_title">Runtime Logs</string>
-    <string name="logs_search_hint">Filter logs…</string>
-    <string name="logs_empty">No logs recorded yet.</string>
-    <string name="logs_copied">Logs copied to clipboard</string>
-    <string name="logs_cleared">Logs cleared</string>
+    <string name="logs_title">Logs</string>
+    <string name="logs_search_hint">Filter…</string>
+    <string name="logs_empty">No logs</string>
+    <string name="logs_copied">Copied</string>
+    <string name="logs_cleared">Cleared</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_appearance">Appearance &amp; Language</string>
-    <string name="settings_section_vpn">VPN &amp; Engine</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_connection">Connection</string>
+    <string name="settings_section_advanced">Advanced</string>
     <string name="settings_section_about">About</string>
     <string name="setting_theme">Theme</string>
-    <string name="theme_system">Follow system</string>
+    <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="setting_dynamic_color">Dynamic color (Material You)</string>
-    <string name="setting_dynamic_color_desc">Match system wallpaper colors on Android 12+</string>
+    <string name="setting_dynamic_color">Dynamic color</string>
+    <string name="setting_dynamic_color_desc">Match wallpaper palette</string>
     <string name="setting_language">Language</string>
-    <string name="lang_system">Follow system</string>
+    <string name="lang_system">System</string>
     <string name="lang_en">English</string>
-    <string name="lang_zh">简体中文</string>
-    <string name="setting_auto_reconnect">Auto-reconnect on network change</string>
-    <string name="setting_auto_reconnect_desc">Refresh DDNS and redial QUIC when switching Wi-Fi / Cellular</string>
-    <string name="setting_boot_start">Restore last tunnel on boot</string>
-    <string name="setting_boot_start_desc">Automatically reconnect the previously active tunnel after reboot</string>
-    <string name="setting_disable_tun_offload">Disable TUN offload (compatibility)</string>
-    <string name="setting_disable_tun_offload_desc">Set WG_QUIC_DISABLE_TUN_OFFLOAD=true for vendor kernel issues</string>
-    <string name="setting_debug_logging">Verbose transport logging</string>
-    <string name="setting_debug_logging_desc">Capture detailed QUIC and session diagnostics in logs</string>
-    <string name="about_version">App Version</string>
-    <string name="about_native_engine">Native Engine</string>
-    <string name="about_upstream">Protocol</string>
-    <string name="about_upstream_value">WireGuard over QUIC DATAGRAM + FEC + Salamander</string>
+    <string name="lang_zh">中文</string>
+    <string name="setting_auto_reconnect">Reconnect on network switch</string>
+    <string name="setting_auto_reconnect_desc">Refresh DDNS when switching Wi-Fi / cellular</string>
+    <string name="setting_boot_start">Connect on boot</string>
+    <string name="setting_boot_start_desc">Restore last active tunnel after reboot</string>
+    <string name="setting_disable_tun_offload">Disable TUN offload</string>
+    <string name="setting_disable_tun_offload_desc">Compatibility fallback for some kernels</string>
+    <string name="setting_debug_logging">Verbose logs</string>
+    <string name="setting_debug_logging_desc">Include detailed QUIC diagnostics</string>
+    <string name="about_version">Version</string>
+    <string name="about_native_engine">Engine</string>
 
     <!-- Notification & Tile -->
-    <string name="notif_channel_name">VPN Tunnel Status</string>
-    <string name="notif_channel_desc">Persistent status notification while wg-quic VPN is active</string>
+    <string name="notif_channel_name">VPN Status</string>
+    <string name="notif_channel_desc">Active tunnel status</string>
     <string name="notif_title_connected">wg-quic · %1$s</string>
-    <string name="notif_title_connecting">Connecting to %1$s…</string>
+    <string name="notif_title_connecting">Connecting · %1$s</string>
     <string name="notif_text_stats">↓ %1$s  ↑ %2$s</string>
-    <string name="tile_subtitle_connected">%1$s</string>
-    <string name="tile_subtitle_disconnected">Disconnected</string>
+    <string name="tile_subtitle_disconnected">Off</string>
 
-    <!-- Feedback / Errors -->
-    <string name="msg_saved">Tunnel saved</string>
+    <!-- Feedback -->
+    <string name="msg_saved">Saved</string>
     <string name="msg_imported">Imported \"%1$s\"</string>
-    <string name="msg_copied">Copied to clipboard</string>
-    <string name="msg_exported">Exported configuration</string>
+    <string name="msg_copied">Copied</string>
+    <string name="msg_exported">Exported</string>
     <string name="msg_clipboard_empty">Clipboard is empty</string>
-    <string name="msg_vpn_permission_denied">VPN permission was denied</string>
-    <string name="msg_parse_error">Invalid configuration: %1$s</string>
-    <string name="msg_tunnel_name_required">Tunnel name is required</string>
-    <string name="msg_redial_sent">Reconnect triggered</string>
+    <string name="msg_vpn_permission_denied">VPN permission denied</string>
+    <string name="msg_parse_error">Invalid config: %1$s</string>
+    <string name="msg_tunnel_name_required">Enter a tunnel name</string>
+    <string name="msg_redial_sent">Reconnecting…</string>
 </resources>

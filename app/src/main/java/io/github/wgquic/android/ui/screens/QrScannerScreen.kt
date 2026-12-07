@@ -106,7 +106,11 @@ fun QrScannerScreen(
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Button(onClick = { permissionLauncher.launch(Manifest.permission.CAMERA) }) {
-                    Text(stringResource(R.string.qr_grant_permission))
+                    Text(
+                        text = stringResource(R.string.qr_grant_permission),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
                 }
             }
             return@Scaffold
