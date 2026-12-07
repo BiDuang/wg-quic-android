@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">wg-quic</string>
+
+    <!-- 导航 -->
+    <string name="nav_tunnels">隧道</string>
+    <string name="nav_logs">日志</string>
+    <string name="nav_settings">设置</string>
+    <string name="cd_back">返回</string>
+    <string name="cd_add_tunnel">添加隧道</string>
+    <string name="cd_more_options">更多选项</string>
+    <string name="cd_copy">复制</string>
+    <string name="cd_generate_key">生成密钥</string>
+    <string name="cd_toggle_visibility">切换密钥可见性</string>
+    <string name="cd_delete">删除</string>
+
+    <!-- 连接状态 -->
+    <string name="state_connected">已连接</string>
+    <string name="state_connecting">连接中…</string>
+    <string name="state_disconnecting">断开中…</string>
+    <string name="state_disconnected">未连接</string>
+    <string name="state_error">异常</string>
+
+    <!-- 隧道列表 -->
+    <string name="tunnels_empty_title">尚未配置隧道</string>
+    <string name="tunnels_empty_subtitle">新建 wg-quic 配置、导入 .conf 文件或扫描二维码，即可建立安全连接。</string>
+    <string name="action_create_manual">手动新建</string>
+    <string name="action_import_file">导入 .conf 文件</string>
+    <string name="action_import_clipboard">从剪贴板导入</string>
+    <string name="action_scan_qr">扫描二维码</string>
+    <string name="action_disconnect">断开</string>
+    <string name="action_connect">连接</string>
+    <string name="action_edit">编辑</string>
+    <string name="action_duplicate">复制配置</string>
+    <string name="action_export">导出 .conf</string>
+    <string name="action_show_qr">查看二维码</string>
+    <string name="action_delete">删除</string>
+    <string name="action_save">保存</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_confirm">确认</string>
+    <string name="action_refresh">刷新</string>
+    <string name="action_redial">重连</string>
+    <string name="action_clear">清空</string>
+    <string name="action_copy_all">复制全部</string>
+    <string name="action_share">分享</string>
+    <string name="banner_active_tunnel">当前连接：%1$s</string>
+    <string name="banner_no_active_tunnel">VPN 隧道未开启</string>
+    <string name="banner_tap_to_inspect">点击查看实时 QUIC 与 FEC 遥测状态</string>
+    <string name="peer_count_format">%1$d 个节点</string>
+    <string name="delete_tunnel_title">删除此隧道？</string>
+    <string name="delete_tunnel_message">将永久移除“%1$s”及其密钥配置，此操作不可撤销。</string>
+    <string name="qr_dialog_title">隧道配置二维码</string>
+    <string name="qr_dialog_warning">包含私钥信息，请仅在可信设备间扫描。</string>
+    <string name="native_lib_missing_title">未检测到原生 wg-quic 引擎</string>
+    <string name="native_lib_missing_desc">请先运行 scripts/build-native.ps1（或 build-native.sh）编译 libwgquic.so 后再连接。</string>
+
+    <!-- 隧道详情 -->
+    <string name="detail_title">隧道详情</string>
+    <string name="detail_section_status">连接与传输状态</string>
+    <string name="detail_section_interface">接口信息</string>
+    <string name="detail_section_transport">QUIC / FEC / 混淆策略</string>
+    <string name="detail_section_peers">对端节点 (Peers)</string>
+    <string name="detail_section_split_tunnel">分应用代理</string>
+    <string name="metric_rx">已接收</string>
+    <string name="metric_tx">已发送</string>
+    <string name="metric_rtt">平滑 RTT</string>
+    <string name="metric_fec_recovered">FEC 恢复包</string>
+    <string name="metric_loss_est">估计丢包率</string>
+    <string name="metric_parity">冗余分片</string>
+    <string name="metric_sessions">活跃会话</string>
+    <string name="metric_cwnd">拥塞窗口</string>
+    <string name="label_public_key">公钥</string>
+    <string name="label_addresses">接口地址</string>
+    <string name="label_dns">DNS 服务器</string>
+    <string name="label_mtu">MTU</string>
+    <string name="label_listen_port">监听端口</string>
+    <string name="label_endpoint">对端地址 (Endpoint)</string>
+    <string name="label_allowed_ips">允许网段 (AllowedIPs)</string>
+    <string name="label_keepalive">心跳保活</string>
+    <string name="label_keepalive_seconds">%1$d 秒</string>
+    <string name="label_latest_handshake">最近握手</string>
+    <string name="label_never">尚未握手</string>
+    <string name="label_transfer">流量统计</string>
+    <string name="label_session_state">会话状态</string>
+    <string name="label_carrier">承载协议</string>
+    <string name="label_congestion">拥塞控制</string>
+    <string name="label_fec">自适应 FEC</string>
+    <string name="label_obfs">流量混淆</string>
+    <string name="label_fec_policy">节点 FEC 档位</string>
+    <string name="split_mode_all">全部应用走隧道</string>
+    <string name="split_mode_exclude">已排除 %1$d 个应用</string>
+    <string name="split_mode_include">仅 %1$d 个应用走隧道</string>
+    <string name="action_configure_apps">配置分应用规则</string>
+
+    <!-- 隧道编辑器 -->
+    <string name="editor_new_title">新建隧道</string>
+    <string name="editor_edit_title">编辑隧道</string>
+    <string name="editor_tab_form">表单模式</string>
+    <string name="editor_tab_raw">原文 .conf</string>
+    <string name="field_tunnel_name">隧道名称</string>
+    <string name="field_private_key">私钥 (PrivateKey)</string>
+    <string name="field_public_key_derived">公钥（自动派生）</string>
+    <string name="field_addresses_hint">例如 10.203.0.2/32</string>
+    <string name="field_dns_hint">例如 1.1.1.1, 223.5.5.5</string>
+    <string name="field_mtu_hint">1280（默认）</string>
+    <string name="field_listen_port_hint">可选（留空或 0 为随机）</string>
+    <string name="field_peer_public_key">对端公钥 (PublicKey)</string>
+    <string name="field_preshared_key">预共享密钥 (PresharedKey，可选)</string>
+    <string name="field_endpoint_hint">域名:端口 或 IP:端口</string>
+    <string name="field_allowed_ips_hint">例如 192.168.1.0/24, 10.203.0.0/24</string>
+    <string name="field_keepalive_hint">例如 25</string>
+    <string name="action_add_peer">添加节点</string>
+    <string name="action_remove_peer">移除</string>
+    <string name="peer_header">节点 #%1$d</string>
+    <string name="transport_section_title">wg-quic 传输指令</string>
+    <string name="field_fec_data_shards">FEC 最大数据分片 (1-32，留空自动)</string>
+    <string name="field_fec_interleave">FEC 最小交织数 (1-4，留空自动)</string>
+    <string name="raw_conf_hint">粘贴或编辑标准 wg-quic .conf 配置文本…</string>
+
+    <!-- 分应用代理 -->
+    <string name="apps_title">分应用代理</string>
+    <string name="apps_search_hint">搜索应用名称或包名…</string>
+    <string name="apps_show_system">显示系统应用</string>
+    <string name="apps_mode_all">全部应用</string>
+    <string name="apps_mode_exclude">排除所选</string>
+    <string name="apps_mode_include">仅代理所选</string>
+    <string name="apps_selected_count">已选 %1$d 项</string>
+    <string name="apps_self_excluded_note">wg-quic 自身始终绕过 VPN，防止路由回环。</string>
+
+    <!-- 扫码 -->
+    <string name="qr_scan_title">扫描配置二维码</string>
+    <string name="qr_scan_hint">将 wg-quic / WireGuard 的 .conf 二维码对准取景框</string>
+    <string name="qr_camera_permission_needed">需要相机权限才能扫描配置二维码。</string>
+    <string name="qr_grant_permission">授予相机权限</string>
+
+    <!-- 日志 -->
+    <string name="logs_title">运行日志</string>
+    <string name="logs_search_hint">筛选日志…</string>
+    <string name="logs_empty">暂无运行日志。</string>
+    <string name="logs_copied">日志已复制到剪贴板</string>
+    <string name="logs_cleared">日志已清空</string>
+
+    <!-- 设置 -->
+    <string name="settings_title">设置</string>
+    <string name="settings_section_appearance">外观与语言</string>
+    <string name="settings_section_vpn">VPN 与引擎</string>
+    <string name="settings_section_about">关于</string>
+    <string name="setting_theme">主题模式</string>
+    <string name="theme_system">跟随系统</string>
+    <string name="theme_light">浅色</string>
+    <string name="theme_dark">深色</string>
+    <string name="setting_dynamic_color">动态取色 (Material You)</string>
+    <string name="setting_dynamic_color_desc">在 Android 12+ 上跟随系统壁纸配色</string>
+    <string name="setting_language">应用语言</string>
+    <string name="lang_system">跟随系统</string>
+    <string name="lang_en">English</string>
+    <string name="lang_zh">简体中文</string>
+    <string name="setting_auto_reconnect">切网自动重连</string>
+    <string name="setting_auto_reconnect_desc">在 Wi-Fi 与移动网络切换时刷新 DDNS 并重连 QUIC</string>
+    <string name="setting_boot_start">开机自动恢复上次连接</string>
+    <string name="setting_boot_start_desc">设备重启后自动重连重启前开启的隧道</string>
+    <string name="setting_disable_tun_offload">关闭 TUN 卸载（兼容模式）</string>
+    <string name="setting_disable_tun_offload_desc">设置 WG_QUIC_DISABLE_TUN_OFFLOAD=true 以兼容部分厂商内核</string>
+    <string name="setting_debug_logging">详细传输日志</string>
+    <string name="setting_debug_logging_desc">记录更详细的 QUIC 与会话诊断信息</string>
+    <string name="about_version">应用版本</string>
+    <string name="about_native_engine">原生引擎</string>
+    <string name="about_upstream">传输协议</string>
+    <string name="about_upstream_value">WireGuard over QUIC DATAGRAM + 自适应 FEC + Salamander 混淆</string>
+
+    <!-- 通知与磁贴 -->
+    <string name="notif_channel_name">VPN 隧道状态</string>
+    <string name="notif_channel_desc">wg-quic VPN 运行期间的常驻状态通知</string>
+    <string name="notif_title_connected">wg-quic · %1$s</string>
+    <string name="notif_title_connecting">正在连接 %1$s…</string>
+    <string name="notif_text_stats">↓ %1$s  ↑ %2$s</string>
+    <string name="tile_subtitle_connected">%1$s</string>
+    <string name="tile_subtitle_disconnected">未连接</string>
+
+    <!-- 提示与错误 -->
+    <string name="msg_saved">隧道已保存</string>
+    <string name="msg_imported">已导入“%1$s”</string>
+    <string name="msg_copied">已复制到剪贴板</string>
+    <string name="msg_exported">配置已导出</string>
+    <string name="msg_clipboard_empty">剪贴板为空</string>
+    <string name="msg_vpn_permission_denied">未授予 VPN 权限</string>
+    <string name="msg_parse_error">配置格式无效：%1$s</string>
+    <string name="msg_tunnel_name_required">请输入隧道名称</string>
+    <string name="msg_redial_sent">已触发重新连接</string>
+</resources>

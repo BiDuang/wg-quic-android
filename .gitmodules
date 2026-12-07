@@ -1,0 +1,3 @@
+[submodule "third_party/wg-quic"]
+	path = third_party/wg-quic
+	url = https://github.com/RC-CHN/wg-quic.git

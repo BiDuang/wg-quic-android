@@ -1,0 +1,620 @@
+package io.github.wgquic.android.ui.screens
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AutoFixHigh
+import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import io.github.wgquic.android.R
+import io.github.wgquic.android.config.ConfigParser
+import io.github.wgquic.android.config.ConfigValidator
+import io.github.wgquic.android.model.InterfaceConfig
+import io.github.wgquic.android.model.PeerConfig
+import io.github.wgquic.android.model.SavedTunnel
+import io.github.wgquic.android.model.TransportConfig
+import io.github.wgquic.android.model.TunnelConfig
+import io.github.wgquic.android.nativebridge.WgQuicNative
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun TunnelEditorScreen(
+    existingTunnel: SavedTunnel?,
+    onBack: () -> Unit,
+    onSave: (SavedTunnel) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val initialConfig = remember(existingTunnel) {
+        existingTunnel?.config ?: TunnelConfig(
+            iface = InterfaceConfig(
+                privateKey = WgQuicNative.generatePrivateKey(),
+                addresses = listOf("10.203.0.2/32"),
+                mtu = TunnelConfig.DEFAULT_MTU,
+            ),
+            peers = listOf(PeerConfig(allowedIps = listOf("192.168.1.0/24", "10.203.0.0/24"), persistentKeepalive = 25)),
+            transport = TransportConfig(),
+        )
+    }
+
+    var modeTab by remember { mutableIntStateOf(0) } // 0 = Form, 1 = Raw .conf
+    var tunnelName by remember { mutableStateOf(existingTunnel?.name ?: "") }
+    var privateKey by remember { mutableStateOf(initialConfig.iface.privateKey) }
+    var showPrivateKey by remember { mutableStateOf(false) }
+    var addressesText by remember { mutableStateOf(initialConfig.iface.addresses.joinToString(", ")) }
+    var dnsText by remember { mutableStateOf(initialConfig.iface.dns.joinToString(", ")) }
+    var mtuText by remember { mutableStateOf(initialConfig.iface.mtu?.toString() ?: "") }
+    var listenPortText by remember { mutableStateOf(initialConfig.iface.listenPort?.takeIf { it > 0 }?.toString() ?: "") }
+
+    var congestion by remember { mutableStateOf(initialConfig.transport.congestion) }
+    var fec by remember { mutableStateOf(initialConfig.transport.fec) }
+    var obfs by remember { mutableStateOf(initialConfig.transport.obfs) }
+    var fecDataShardsText by remember { mutableStateOf(initialConfig.transport.fecDataShards?.toString() ?: "") }
+    var fecInterleaveText by remember { mutableStateOf(initialConfig.transport.fecInterleave?.toString() ?: "") }
+
+    var peers by remember { mutableStateOf(initialConfig.peers.ifEmpty { listOf(PeerConfig()) }) }
+    var rawConfText by remember { mutableStateOf(ConfigParser.serialize(initialConfig)) }
+
+    val derivedPubKey = remember(privateKey) { WgQuicNative.derivePublicKey(privateKey) }
+
+    fun buildFormConfig(): TunnelConfig = TunnelConfig(
+        iface = InterfaceConfig(
+            privateKey = privateKey.trim(),
+            addresses = ConfigParser.splitCsv(addressesText),
+            listenPort = listenPortText.trim().toIntOrNull(),
+            dns = ConfigParser.splitCsv(dnsText),
+            mtu = mtuText.trim().toIntOrNull(),
+        ),
+        peers = peers.map { p ->
+            p.copy(
+                publicKey = p.publicKey.trim(),
+                presharedKey = p.presharedKey.trim(),
+                endpoint = p.endpoint.trim(),
+            )
+        },
+        transport = TransportConfig(
+            carrier = "quic",
+            congestion = congestion,
+            fec = fec,
+            obfs = obfs,
+            fecDataShards = fecDataShardsText.trim().toIntOrNull(),
+            fecInterleave = fecInterleaveText.trim().toIntOrNull(),
+        ),
+    )
+
+    fun applyConfigToForm(cfg: TunnelConfig) {
+        privateKey = cfg.iface.privateKey
+        addressesText = cfg.iface.addresses.joinToString(", ")
+        dnsText = cfg.iface.dns.joinToString(", ")
+        mtuText = cfg.iface.mtu?.toString() ?: ""
+        listenPortText = cfg.iface.listenPort?.takeIf { it > 0 }?.toString() ?: ""
+        congestion = cfg.transport.congestion
+        fec = cfg.transport.fec
+        obfs = cfg.transport.obfs
+        fecDataShardsText = cfg.transport.fecDataShards?.toString() ?: ""
+        fecInterleaveText = cfg.transport.fecInterleave?.toString() ?: ""
+        peers = cfg.peers.ifEmpty { listOf(PeerConfig()) }
+    }
+
+    fun handleSave() {
+        val cleanName = tunnelName.trim()
+        if (cleanName.isEmpty()) {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.msg_tunnel_name_required))
+            }
+            return
+        }
+        val finalConfig = if (modeTab == 1) {
+            runCatching { ConfigParser.parse(rawConfText) }.getOrElse { err ->
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.msg_parse_error, err.message ?: "Invalid")
+                    )
+                }
+                return
+            }
+        } else {
+            val built = buildFormConfig()
+            val validationError = ConfigValidator.validate(built)
+            if (validationError != null) {
+                scope.launch {
+                    snackbarHostState.showSnackbar(
+                        context.getString(R.string.msg_parse_error, validationError)
+                    )
+                }
+                return
+            }
+            built
+        }
+
+        // Cross-check with Go native config parser when bundled.
+        val nativeErr = WgQuicNative.validateConfig(ConfigParser.serialize(finalConfig))
+        if (!nativeErr.isNullOrBlank()) {
+            scope.launch {
+                snackbarHostState.showSnackbar(context.getString(R.string.msg_parse_error, nativeErr))
+            }
+            return
+        }
+
+        val saved = if (existingTunnel != null) {
+            existingTunnel.copy(name = cleanName, config = finalConfig)
+        } else {
+            SavedTunnel(name = cleanName, config = finalConfig)
+        }
+        onSave(saved)
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Text(
+                        stringResource(
+                            if (existingTunnel == null) R.string.editor_new_title else R.string.editor_edit_title
+                        )
+                    )
+                },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
+                    }
+                },
+                actions = {
+                    TextButton(onClick = { handleSave() }) {
+                        Icon(Icons.Outlined.Check, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.action_save))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "name_and_mode") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedTextField(
+                        value = tunnelName,
+                        onValueChange = { tunnelName = it },
+                        label = { Text(stringResource(R.string.field_tunnel_name)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        SegmentedButton(
+                            selected = modeTab == 0,
+                            onClick = {
+                                if (modeTab == 1) {
+                                    runCatching { ConfigParser.parse(rawConfText) }
+                                        .onSuccess { applyConfigToForm(it); modeTab = 0 }
+                                        .onFailure { err ->
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(
+                                                    context.getString(R.string.msg_parse_error, err.message ?: "")
+                                                )
+                                            }
+                                        }
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        ) {
+                            Text(stringResource(R.string.editor_tab_form))
+                        }
+                        SegmentedButton(
+                            selected = modeTab == 1,
+                            onClick = {
+                                if (modeTab == 0) {
+                                    rawConfText = ConfigParser.serialize(buildFormConfig())
+                                    modeTab = 1
+                                }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        ) {
+                            Text(stringResource(R.string.editor_tab_raw))
+                        }
+                    }
+                }
+            }
+
+            if (modeTab == 1) {
+                item(key = "raw_editor") {
+                    OutlinedTextField(
+                        value = rawConfText,
+                        onValueChange = { rawConfText = it },
+                        placeholder = { Text(stringResource(R.string.raw_conf_hint)) },
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        minLines = 18,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            } else {
+                // Interface card
+                item(key = "interface_form") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.detail_section_interface),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            OutlinedTextField(
+                                value = privateKey,
+                                onValueChange = { privateKey = it },
+                                label = { Text(stringResource(R.string.field_private_key)) },
+                                singleLine = true,
+                                visualTransformation = if (showPrivateKey) VisualTransformation.None else PasswordVisualTransformation(),
+                                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                trailingIcon = {
+                                    Row {
+                                        IconButton(onClick = { showPrivateKey = !showPrivateKey }) {
+                                            Icon(
+                                                if (showPrivateKey) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                                                contentDescription = stringResource(R.string.cd_toggle_visibility),
+                                            )
+                                        }
+                                        IconButton(onClick = { privateKey = WgQuicNative.generatePrivateKey() }) {
+                                            Icon(
+                                                Icons.Outlined.AutoFixHigh,
+                                                contentDescription = stringResource(R.string.cd_generate_key),
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            if (derivedPubKey.isNotBlank()) {
+                                OutlinedTextField(
+                                    value = derivedPubKey,
+                                    onValueChange = {},
+                                    readOnly = true,
+                                    singleLine = true,
+                                    label = { Text(stringResource(R.string.field_public_key_derived)) },
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                                    trailingIcon = {
+                                        IconButton(onClick = {
+                                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                            cm.setPrimaryClip(ClipData.newPlainText("PublicKey", derivedPubKey))
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar(context.getString(R.string.msg_copied))
+                                            }
+                                        }) {
+                                            Icon(Icons.Outlined.ContentCopy, stringResource(R.string.cd_copy))
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            OutlinedTextField(
+                                value = addressesText,
+                                onValueChange = { addressesText = it },
+                                label = { Text(stringResource(R.string.label_addresses)) },
+                                placeholder = { Text(stringResource(R.string.field_addresses_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = dnsText,
+                                onValueChange = { dnsText = it },
+                                label = { Text(stringResource(R.string.label_dns)) },
+                                placeholder = { Text(stringResource(R.string.field_dns_hint)) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = mtuText,
+                                    onValueChange = { mtuText = it.filter(Char::isDigit) },
+                                    label = { Text(stringResource(R.string.label_mtu)) },
+                                    placeholder = { Text(stringResource(R.string.field_mtu_hint)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedTextField(
+                                    value = listenPortText,
+                                    onValueChange = { listenPortText = it.filter(Char::isDigit) },
+                                    label = { Text(stringResource(R.string.label_listen_port)) },
+                                    placeholder = { Text(stringResource(R.string.field_listen_port_hint)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // wg-quic transport directives card
+                item(key = "transport_form") {
+                    ElevatedCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.transport_section_title),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+
+                            Text(stringResource(R.string.label_congestion), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("auto", "model", "reno", "cubic").forEach { mode ->
+                                    FilterChip(
+                                        selected = congestion == mode,
+                                        onClick = { congestion = mode },
+                                        label = { Text(mode) },
+                                    )
+                                }
+                            }
+
+                            Text(stringResource(R.string.label_fec), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("auto", "off").forEach { mode ->
+                                    FilterChip(
+                                        selected = fec == mode,
+                                        onClick = { fec = mode },
+                                        label = { Text(mode) },
+                                    )
+                                }
+                            }
+
+                            Text(stringResource(R.string.label_obfs), style = MaterialTheme.typography.labelMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf("salamander", "none").forEach { mode ->
+                                    FilterChip(
+                                        selected = obfs == mode,
+                                        onClick = { obfs = mode },
+                                        label = { Text(mode) },
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = fecDataShardsText,
+                                    onValueChange = { fecDataShardsText = it.filter(Char::isDigit) },
+                                    label = { Text(stringResource(R.string.field_fec_data_shards)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                                OutlinedTextField(
+                                    value = fecInterleaveText,
+                                    onValueChange = { fecInterleaveText = it.filter(Char::isDigit) },
+                                    label = { Text(stringResource(R.string.field_fec_interleave)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Peers
+                itemsIndexed(peers, key = { _, peer -> peer.id }) { index, peer ->
+                    PeerEditorCard(
+                        index = index,
+                        peer = peer,
+                        canRemove = peers.size > 1,
+                        onChange = { updated ->
+                            peers = peers.toMutableList().also { it[index] = updated }
+                        },
+                        onRemove = {
+                            peers = peers.toMutableList().also { it.removeAt(index) }
+                        },
+                    )
+                }
+
+                item(key = "add_peer_button") {
+                    OutlinedButton(
+                        onClick = { peers = peers + PeerConfig() },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Outlined.Add, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.action_add_peer))
+                    }
+                    Spacer(Modifier.height(24.dp))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PeerEditorCard(
+    index: Int,
+    peer: PeerConfig,
+    canRemove: Boolean,
+    onChange: (PeerConfig) -> Unit,
+    onRemove: () -> Unit,
+) {
+    var allowedIpsInput by remember(peer.id) { mutableStateOf(peer.allowedIps.joinToString(", ")) }
+    var keepaliveInput by remember(peer.id) { mutableStateOf(peer.persistentKeepalive?.takeIf { it > 0 }?.toString() ?: "") }
+
+    ElevatedCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.peer_header, index + 1),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                if (canRemove) {
+                    TextButton(onClick = onRemove) {
+                        Icon(
+                            Icons.Outlined.DeleteOutline,
+                            contentDescription = stringResource(R.string.cd_delete),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.action_remove_peer),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+            }
+
+            OutlinedTextField(
+                value = peer.publicKey,
+                onValueChange = { onChange(peer.copy(publicKey = it)) },
+                label = { Text(stringResource(R.string.field_peer_public_key)) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = peer.presharedKey,
+                onValueChange = { onChange(peer.copy(presharedKey = it)) },
+                label = { Text(stringResource(R.string.field_preshared_key)) },
+                singleLine = true,
+                textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                trailingIcon = {
+                    IconButton(onClick = { onChange(peer.copy(presharedKey = WgQuicNative.generatePresharedKey())) }) {
+                        Icon(Icons.Outlined.AutoFixHigh, stringResource(R.string.cd_generate_key))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = peer.endpoint,
+                onValueChange = { onChange(peer.copy(endpoint = it)) },
+                label = { Text(stringResource(R.string.label_endpoint)) },
+                placeholder = { Text(stringResource(R.string.field_endpoint_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = allowedIpsInput,
+                onValueChange = {
+                    allowedIpsInput = it
+                    onChange(peer.copy(allowedIps = ConfigParser.splitCsv(it)))
+                },
+                label = { Text(stringResource(R.string.label_allowed_ips)) },
+                placeholder = { Text(stringResource(R.string.field_allowed_ips_hint)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = keepaliveInput,
+                onValueChange = { text ->
+                    val digits = text.filter(Char::isDigit)
+                    keepaliveInput = digits
+                    onChange(peer.copy(persistentKeepalive = digits.toIntOrNull()))
+                },
+                label = { Text(stringResource(R.string.label_keepalive)) },
+                placeholder = { Text(stringResource(R.string.field_keepalive_hint)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Text(stringResource(R.string.label_fec_policy), style = MaterialTheme.typography.labelMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("latency", "balanced", "throughput").forEach { policy ->
+                    FilterChip(
+                        selected = peer.fecPolicy == policy,
+                        onClick = { onChange(peer.copy(fecPolicy = policy)) },
+                        label = { Text(policy) },
+                    )
+                }
+            }
+        }
+    }
+}

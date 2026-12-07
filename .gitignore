@@ -1,0 +1,29 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+
+# Generated native libraries (rebuilt via scripts/build-native.*)
+app/src/main/jniLibs/
+
+# Keystores & signing secrets
+*.jks
+*.keystore
+signing.properties
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

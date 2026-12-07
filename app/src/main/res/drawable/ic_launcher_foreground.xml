@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shield outer -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 L76,33 L76,52 C76,66.5 66.5,79.2 54,84 C41.5,79.2 32,66.5 32,52 L32,33 Z" />
+    <!-- Shield inner -->
+    <path
+        android:fillColor="#0F4C81"
+        android:pathData="M54,30 L70.5,36.8 L70.5,52 C70.5,63.2 63.4,73.1 54,77.3 C44.6,73.1 37.5,63.2 37.5,52 L37.5,36.8 Z" />
+    <!-- Stylized QUIC bolt -->
+    <path
+        android:fillColor="#5CE1E6"
+        android:pathData="M56,37 L44,54 L53,54 L50,70 L64,51 L55,51 Z" />
+</vector>
