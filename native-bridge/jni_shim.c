@@ -1,6 +1,33 @@
 #include "jni_shim.h"
 
+#include <stdint.h>
 #include <stdlib.h>
+
+// Functions exported from Go (native-bridge/android_bridge.go).
+// Go's *C.char maps to non-const char* in CGO exports.
+extern char *wgq_version(void);
+extern char *wgq_generate_private_key(void);
+extern char *wgq_derive_public_key(char *privateKey);
+extern char *wgq_validate_config(char *configText);
+extern int32_t wgq_turn_on(
+    char *interfaceName,
+    int32_t tunFd,
+    char *configText,
+    char *controlDir,
+    int32_t debug
+);
+extern void wgq_turn_off(int32_t handle);
+extern char *wgq_get_status_json(int32_t handle);
+extern char *wgq_update_peer_endpoint(
+    int32_t handle,
+    char *publicKey,
+    char *numericEndpoint,
+    uint64_t generation
+);
+extern char *wgq_redial_peer(int32_t handle, char *publicKey);
+extern char *wgq_last_error(void);
+extern char *wgq_drain_logs(void);
+extern void wgq_set_disable_tun_offload(int32_t disabled);
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -59,7 +86,7 @@ Java_io_github_wgquic_android_nativebridge_WgQuicNative_nativeDerivePublicKey(
         return (*env)->NewStringUTF(env, "");
     }
     const char *privateKey = (*env)->GetStringUTFChars(env, jPrivateKey, NULL);
-    char *pub = wgq_derive_public_key(privateKey);
+    char *pub = wgq_derive_public_key((char *)privateKey);
     (*env)->ReleaseStringUTFChars(env, jPrivateKey, privateKey);
     return consume_c_string(env, pub);
 }
@@ -75,7 +102,7 @@ Java_io_github_wgquic_android_nativebridge_WgQuicNative_nativeValidateConfig(
         return (*env)->NewStringUTF(env, "configuration is empty");
     }
     const char *configText = (*env)->GetStringUTFChars(env, jConfigText, NULL);
-    char *err = wgq_validate_config(configText);
+    char *err = wgq_validate_config((char *)configText);
     (*env)->ReleaseStringUTFChars(env, jConfigText, configText);
     return consume_c_string(env, err);
 }
@@ -99,10 +126,10 @@ Java_io_github_wgquic_android_nativebridge_WgQuicNative_nativeTurnOn(
     const char *ctrlDir = (*env)->GetStringUTFChars(env, jControlDir, NULL);
 
     int32_t handle = wgq_turn_on(
-        iface,
+        (char *)iface,
         (int32_t)tunFd,
-        cfg,
-        ctrlDir,
+        (char *)cfg,
+        (char *)ctrlDir,
         debug == JNI_TRUE ? 1 : 0
     );
 
@@ -151,8 +178,8 @@ Java_io_github_wgquic_android_nativebridge_WgQuicNative_nativeUpdatePeerEndpoint
 
     char *err = wgq_update_peer_endpoint(
         (int32_t)handle,
-        pubKey,
-        endpoint,
+        (char *)pubKey,
+        (char *)endpoint,
         (uint64_t)generation
     );
 
@@ -173,7 +200,7 @@ Java_io_github_wgquic_android_nativebridge_WgQuicNative_nativeRedialPeer(
         return (*env)->NewStringUTF(env, "publicKey is required");
     }
     const char *pubKey = (*env)->GetStringUTFChars(env, jPublicKey, NULL);
-    char *err = wgq_redial_peer((int32_t)handle, pubKey);
+    char *err = wgq_redial_peer((int32_t)handle, (char *)pubKey);
     (*env)->ReleaseStringUTFChars(env, jPublicKey, pubKey);
     return consume_c_string(env, err);
 }

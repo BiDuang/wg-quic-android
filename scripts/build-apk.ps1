@@ -19,11 +19,24 @@ if (-not $SkipNative) {
     & (Join-Path $PSScriptRoot "build-native.ps1") -Abis $Abis
 }
 
-# Prefer Android Studio's bundled JBR (JDK 21) if JAVA_HOME is not set to a Gradle-compatible JDK.
-$studioJbr = "C:\Program Files\Android\Android Studio\jbr"
-if ((Test-Path $studioJbr) -and (-not $env:JAVA_HOME)) {
-    $env:JAVA_HOME = $studioJbr
-    Write-Host "Using Android Studio JBR: $studioJbr" -ForegroundColor Cyan
+# Prefer a Gradle 8.11-compatible JDK 17/21 when JAVA_HOME is unset.
+if (-not $env:JAVA_HOME) {
+    $jdkCandidates = @()
+    $userJdks = Join-Path $env:USERPROFILE ".jdks"
+    if (Test-Path $userJdks) {
+        $jdkCandidates += (Get-ChildItem $userJdks -Directory | Where-Object { $_.Name -match "21|17" } | Sort-Object Name -Descending).FullName
+    }
+    $jdkCandidates += @(
+        "C:\Program Files\Android\Android Studio\jbr",
+        "D:\Apps\JetBrains\Android Studio\jbr"
+    )
+    foreach ($candidate in $jdkCandidates) {
+        if ($candidate -and (Test-Path (Join-Path $candidate "bin\java.exe"))) {
+            $env:JAVA_HOME = $candidate
+            Write-Host "Using JAVA_HOME: $candidate" -ForegroundColor Cyan
+            break
+        }
+    }
 }
 
 Push-Location $RepoRoot

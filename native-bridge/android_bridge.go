@@ -8,6 +8,7 @@ package main
 
 /*
 #cgo android LDFLAGS: -llog
+#include <stdint.h>
 #include <stdlib.h>
 #include "jni_shim.h"
 */
@@ -423,16 +424,17 @@ func wgq_turn_on(
 
 //export wgq_turn_off
 func wgq_turn_off(handle C.int32_t) {
+	h := int32(handle)
 	tunnelsMu.Lock()
-	t, ok := tunnels[int32_t(handle)]
+	t, ok := tunnels[h]
 	if ok {
-		delete(tunnels, int32_t(handle))
+		delete(tunnels, h)
 	}
 	tunnelsMu.Unlock()
 	if !ok || t == nil {
 		return
 	}
-	appendBridgeLog(1, fmt.Sprintf("stopping tunnel handle=%d", int32_t(handle)))
+	appendBridgeLog(1, fmt.Sprintf("stopping tunnel handle=%d", h))
 	t.cancel()
 	if err := t.instance.Close(); err != nil {
 		appendBridgeLog(2, fmt.Sprintf("tunnel close warning: %v", err))
@@ -442,7 +444,7 @@ func wgq_turn_off(handle C.int32_t) {
 //export wgq_get_status_json
 func wgq_get_status_json(handle C.int32_t) *C.char {
 	tunnelsMu.Lock()
-	t, ok := tunnels[int32_t(handle)]
+	t, ok := tunnels[int32(handle)]
 	tunnelsMu.Unlock()
 	if !ok || t == nil {
 		return C.CString("")
@@ -466,7 +468,7 @@ func wgq_update_peer_endpoint(
 	generation C.uint64_t,
 ) *C.char {
 	tunnelsMu.Lock()
-	t, ok := tunnels[int32_t(handle)]
+	t, ok := tunnels[int32(handle)]
 	tunnelsMu.Unlock()
 	if !ok || t == nil {
 		return C.CString("tunnel handle not active")
@@ -485,7 +487,7 @@ func wgq_update_peer_endpoint(
 //export wgq_redial_peer
 func wgq_redial_peer(handle C.int32_t, publicKey *C.char) *C.char {
 	tunnelsMu.Lock()
-	t, ok := tunnels[int32_t(handle)]
+	t, ok := tunnels[int32(handle)]
 	tunnelsMu.Unlock()
 	if !ok || t == nil {
 		return C.CString("tunnel handle not active")

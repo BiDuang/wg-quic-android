@@ -37,7 +37,16 @@ function Resolve-NdkDir {
         $env:ANDROID_HOME,
         $env:ANDROID_SDK_ROOT,
         (Join-Path $env:LOCALAPPDATA "Android\Sdk")
-    ) | Where-Object { $_ -and (Test-Path $_) }
+    )
+    $localProps = Join-Path $RepoRoot "local.properties"
+    if (Test-Path $localProps) {
+        $sdkLine = Get-Content $localProps | Where-Object { $_ -match "^sdk\.dir=" } | Select-Object -First 1
+        if ($sdkLine) {
+            $parsedSdk = ($sdkLine -replace "^sdk\.dir=", "").Replace("\\", "\").Replace("\:", ":")
+            $sdkCandidates += $parsedSdk
+        }
+    }
+    $sdkCandidates = $sdkCandidates | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
 
     foreach ($sdk in $sdkCandidates) {
         $ndkParent = Join-Path $sdk "ndk"
