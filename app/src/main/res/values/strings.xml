@@ -178,8 +178,8 @@
     <string name="about_update_download">Download</string>
     <string name="about_update_failed">Update check failed</string>
     <string name="about_no_release">No releases published yet</string>
-    <string name="about_source_code">Source code</string>
-    <string name="about_upstream_core">Upstream core</string>
+    <string name="about_source_code">About</string>
+    <string name="about_upstream_core">Core</string>
     <string name="about_license">License</string>
     <string name="discard_title">Discard changes?</string>
     <string name="discard_message">Unsaved changes will be lost.</string>

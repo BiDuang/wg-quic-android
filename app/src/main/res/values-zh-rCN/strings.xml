@@ -178,8 +178,8 @@
     <string name="about_update_download">前往下载</string>
     <string name="about_update_failed">检查更新失败</string>
     <string name="about_no_release">暂未发布版本</string>
-    <string name="about_source_code">项目源码</string>
-    <string name="about_upstream_core">上游内核</string>
+    <string name="about_source_code">关于</string>
+    <string name="about_upstream_core">内核</string>
     <string name="about_license">开源协议</string>
     <string name="discard_title">放弃更改？</string>
     <string name="discard_message">未保存的修改将会丢失。</string>
