@@ -14,14 +14,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -78,6 +75,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.wgquic.android.R
@@ -221,11 +219,7 @@ fun TunnelListScreen(
 
             if (tunnels.isEmpty()) {
                 item(key = "empty_state") {
-                    EmptyTunnelsState(
-                        onCreate = onCreateNew,
-                        onImportFile = { importFileLauncher.launch(arrayOf("*/*")) },
-                        onScanQr = onScanQr,
-                    )
+                    EmptyTunnelsState()
                 }
             } else {
                 items(tunnels, key = { it.id }) { tunnel ->
@@ -673,13 +667,8 @@ private fun TunnelCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EmptyTunnelsState(
-    onCreate: () -> Unit,
-    onImportFile: () -> Unit,
-    onScanQr: () -> Unit,
-) {
+private fun EmptyTunnelsState() {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -691,52 +680,27 @@ private fun EmptyTunnelsState(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(horizontal = 24.dp, vertical = 36.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Icon(
                 imageVector = Icons.Outlined.Shield,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(44.dp),
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.8f),
+                modifier = Modifier.size(40.dp),
             )
             Text(
                 text = stringResource(R.string.tunnels_empty_title),
                 style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
             )
             Text(
                 text = stringResource(R.string.tunnels_empty_subtitle),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(4.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                FilledTonalButton(onClick = onImportFile) {
-                    Text(
-                        text = stringResource(R.string.action_import_file),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-                FilledTonalButton(onClick = onScanQr) {
-                    Text(
-                        text = stringResource(R.string.action_scan_qr),
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                }
-            }
-            TextButton(onClick = onCreate) {
-                Text(
-                    text = stringResource(R.string.action_create_manual),
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
         }
     }
 }

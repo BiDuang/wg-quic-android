@@ -45,7 +45,7 @@
 
     <!-- 隧道列表 -->
     <string name="tunnels_empty_title">暂无隧道</string>
-    <string name="tunnels_empty_subtitle">导入 .conf 文件或扫描二维码添加配置</string>
+    <string name="tunnels_empty_subtitle">点击右下角 + 添加隧道</string>
     <string name="banner_no_active_tunnel">未连接</string>
     <string name="banner_tap_to_inspect">查看详情</string>
     <string name="peer_count_format">%1$d 节点</string>

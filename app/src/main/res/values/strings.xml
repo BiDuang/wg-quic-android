@@ -45,7 +45,7 @@
 
     <!-- Tunnel List -->
     <string name="tunnels_empty_title">No tunnels</string>
-    <string name="tunnels_empty_subtitle">Import a .conf file or scan a QR code to get started.</string>
+    <string name="tunnels_empty_subtitle">Tap + below to add a tunnel</string>
     <string name="banner_no_active_tunnel">Not connected</string>
     <string name="banner_tap_to_inspect">Tap for details</string>
     <string name="peer_count_format">%1$d peer(s)</string>
