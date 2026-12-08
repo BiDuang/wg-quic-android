@@ -24,14 +24,16 @@ object LogStore {
     fun w(tag: String, message: String) = append(LogLevel.WARN, tag, message)
     fun e(tag: String, message: String) = append(LogLevel.ERROR, tag, message)
 
-    fun append(level: LogLevel, tag: String, message: String) {
+    fun append(level: LogLevel, tag: String, message: String, mirrorToLogcat: Boolean = true) {
         val clean = message.trim()
         if (clean.isEmpty()) return
-        when (level) {
-            LogLevel.DEBUG -> Log.d(tag, clean)
-            LogLevel.INFO -> Log.i(tag, clean)
-            LogLevel.WARN -> Log.w(tag, clean)
-            LogLevel.ERROR -> Log.e(tag, clean)
+        if (mirrorToLogcat) {
+            when (level) {
+                LogLevel.DEBUG -> Log.d(tag, clean)
+                LogLevel.INFO -> Log.i(tag, clean)
+                LogLevel.WARN -> Log.w(tag, clean)
+                LogLevel.ERROR -> Log.e(tag, clean)
+            }
         }
         val entry = LogEntry(
             id = nextId.getAndIncrement(),
@@ -60,7 +62,8 @@ object LogStore {
                     line.contains("warning", ignoreCase = true) || line.contains("fallback", ignoreCase = true) -> LogLevel.WARN
                     else -> LogLevel.INFO
                 }
-                append(level, "wg-quic-go", line)
+                // Go's jni_shim.c already writes to Android Logcat; only store in-app here.
+                append(level, "wg-quic-go", line, mirrorToLogcat = false)
             }
     }
 

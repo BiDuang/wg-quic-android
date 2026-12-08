@@ -14,6 +14,7 @@ import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.TileService
+import android.system.OsConstants
 import androidx.core.app.NotificationCompat
 import io.github.wgquic.android.MainActivity
 import io.github.wgquic.android.R
@@ -237,15 +238,30 @@ class WgQuicVpnService : VpnService() {
         }
 
         val addedRoutes = mutableSetOf<String>()
+        var hasIpv4Route = false
+        var hasIpv6Route = false
         for (peer in tunnel.config.peers) {
             for (cidr in peer.allowedIps) {
                 val (addr, prefix) = ConfigValidator.parseCidr(cidr)
                     ?: throw IllegalArgumentException("Invalid AllowedIPs: $cidr")
+                if (addr is Inet4Address) {
+                    hasIpv4Route = true
+                } else {
+                    hasIpv6Route = true
+                }
                 val key = "${addr.hostAddress}/$prefix"
                 if (addedRoutes.add(key)) {
                     addRoute(addr, prefix)
                 }
             }
+        }
+        // When split-tunneling only one IP family, allow the other family to bypass the VPN
+        // instead of letting Android install an unreachable default route for it.
+        if (!hasIpv4Route) {
+            allowFamily(OsConstants.AF_INET)
+        }
+        if (!hasIpv6Route) {
+            allowFamily(OsConstants.AF_INET6)
         }
 
         // Prevent routing loops across all split-tunneling modes.
