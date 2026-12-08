@@ -36,6 +36,8 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.Inet4Address
@@ -44,6 +46,7 @@ import java.net.InetAddress
 class WgQuicVpnService : VpnService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val lifecycleMutex = Mutex()
 
     @Volatile
     private var nativeHandle: Int = -1
@@ -67,7 +70,7 @@ class WgQuicVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_DISCONNECT -> {
-                serviceScope.launch { stopActiveTunnel(userInitiated = true) }
+                serviceScope.launch { lifecycleMutex.withLock { stopActiveTunnel(userInitiated = true) } }
                 return START_NOT_STICKY
             }
             ACTION_REDIAL -> {
@@ -77,21 +80,23 @@ class WgQuicVpnService : VpnService() {
             ACTION_CONNECT -> {
                 val tunnelId = intent.getStringExtra(EXTRA_TUNNEL_ID)
                 if (!tunnelId.isNullOrBlank()) {
-                    serviceScope.launch { startTunnelById(tunnelId) }
+                    serviceScope.launch { lifecycleMutex.withLock { startTunnelById(tunnelId) } }
                 }
                 return START_STICKY
             }
             SERVICE_INTERFACE, null -> {
                 // Triggered by Android Always-on VPN or system restart.
                 serviceScope.launch {
-                    val app = application as WgQuicApp
-                    val settings = app.settingsRepository.current()
-                    val lastId = settings.lastActiveTunnelId
-                        ?: app.tunnelRepository.tunnels.value.firstOrNull()?.id
-                    if (lastId != null) {
-                        startTunnelById(lastId)
-                    } else {
-                        stopSelf()
+                    lifecycleMutex.withLock {
+                        val app = application as WgQuicApp
+                        val settings = app.settingsRepository.current()
+                        val lastId = settings.lastActiveTunnelId
+                            ?: app.tunnelRepository.tunnels.value.firstOrNull()?.id
+                        if (lastId != null) {
+                            startTunnelById(lastId)
+                        } else {
+                            stopSelf()
+                        }
                     }
                 }
                 return START_STICKY
@@ -268,27 +273,39 @@ class WgQuicVpnService : VpnService() {
         when (tunnel.splitTunnel.mode) {
             SplitTunnelMode.ALL -> {
                 runCatching { addDisallowedApplication(packageName) }
+                LogStore.i(TAG, "Split tunnel: ALL apps (excluding self)")
             }
             SplitTunnelMode.EXCLUDE -> {
                 runCatching { addDisallowedApplication(packageName) }
+                val applied = mutableListOf<String>()
                 for (pkg in tunnel.splitTunnel.packages) {
                     if (pkg != packageName) {
                         runCatching { addDisallowedApplication(pkg) }
+                            .onSuccess { applied.add(pkg) }
+                            .onFailure { err ->
+                                LogStore.w(TAG, "Failed to exclude package $pkg: ${err.message}")
+                            }
                     }
                 }
+                LogStore.i(TAG, "Split tunnel: EXCLUDE ${applied.size} app(s): ${applied.joinToString(", ")}")
             }
             SplitTunnelMode.INCLUDE -> {
-                var addedAny = false
+                val applied = mutableListOf<String>()
                 for (pkg in tunnel.splitTunnel.packages) {
                     if (pkg != packageName) {
-                        if (runCatching { addAllowedApplication(pkg) }.isSuccess) {
-                            addedAny = true
-                        }
+                        runCatching { addAllowedApplication(pkg) }
+                            .onSuccess { applied.add(pkg) }
+                            .onFailure { err ->
+                                LogStore.w(TAG, "Failed to include package $pkg: ${err.message}")
+                            }
                     }
                 }
-                if (!addedAny) {
+                if (applied.isEmpty()) {
                     // Fallback to excluding self if selected packages were uninstalled.
                     runCatching { addDisallowedApplication(packageName) }
+                    LogStore.w(TAG, "Split tunnel: INCLUDE list empty; falling back to ALL apps")
+                } else {
+                    LogStore.i(TAG, "Split tunnel: INCLUDE ${applied.size} app(s): ${applied.joinToString(", ")}")
                 }
             }
         }
@@ -510,7 +527,7 @@ class WgQuicVpnService : VpnService() {
 
     override fun onRevoke() {
         LogStore.w(TAG, "VPN permission revoked by system")
-        serviceScope.launch { stopActiveTunnel(userInitiated = true) }
+        serviceScope.launch { lifecycleMutex.withLock { stopActiveTunnel(userInitiated = true) } }
         super.onRevoke()
     }
 

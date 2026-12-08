@@ -82,6 +82,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun saveTunnel(tunnel: SavedTunnel, onDone: (SavedTunnel) -> Unit = {}) {
         viewModelScope.launch {
             val saved = tunnelRepo.upsert(tunnel)
+            reapplyIfActive(saved.id)
             onDone(saved)
         }
     }
@@ -118,7 +119,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun updateSplitTunnel(tunnelId: String, config: SplitTunnelConfig, onDone: () -> Unit = {}) {
         viewModelScope.launch {
             tunnelRepo.updateSplitTunnel(tunnelId, config)
+            reapplyIfActive(tunnelId)
             onDone()
+        }
+    }
+
+    private fun reapplyIfActive(tunnelId: String) {
+        val current = runtime.value
+        val isActive = current.activeTunnelId == tunnelId &&
+            (current.state == ConnectionState.CONNECTED || current.state == ConnectionState.CONNECTING)
+        if (isActive) {
+            requestConnect(tunnelId)
         }
     }
 
