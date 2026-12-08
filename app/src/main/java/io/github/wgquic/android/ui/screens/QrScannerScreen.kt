@@ -14,8 +14,11 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
+import android.util.Size
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -214,7 +217,16 @@ fun QrScannerScreen(
             val preview = Preview.Builder().build().also {
                 it.surfaceProvider = pv.surfaceProvider
             }
+            val analysisResolution = ResolutionSelector.Builder()
+                .setResolutionStrategy(
+                    ResolutionStrategy(
+                        Size(1280, 720),
+                        ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER,
+                    )
+                )
+                .build()
             val analysis = ImageAnalysis.Builder()
+                .setResolutionSelector(analysisResolution)
                 .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .build()
                 .also { analyzer ->
@@ -382,36 +394,54 @@ private fun ScannerActionButton(
 private fun decodeQrFromUri(context: Context, uri: Uri): String? {
     val bitmap = loadScaledBitmap(context, uri, maxDimension = 2048) ?: return null
     return try {
-        val width = bitmap.width
-        val height = bitmap.height
-        val pixels = IntArray(width * height)
-        bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-
-        val reader = MultiFormatReader().apply {
-            setHints(
-                mapOf(
-                    DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-                    DecodeHintType.TRY_HARDER to true,
-                )
-            )
+        decodeQrFromBitmap(bitmap) ?: run {
+            // Fallback: crop center region for full-screen screenshots with dark borders
+            val cropW = (bitmap.width * 0.85f).toInt().coerceAtLeast(1)
+            val cropH = (bitmap.height * 0.65f).toInt().coerceAtLeast(1)
+            val x = ((bitmap.width - cropW) / 2).coerceAtLeast(0)
+            val y = ((bitmap.height - cropH) / 2).coerceAtLeast(0)
+            val cropped = Bitmap.createBitmap(bitmap, x, y, cropW, cropH)
+            try {
+                decodeQrFromBitmap(cropped)
+            } finally {
+                cropped.recycle()
+            }
         }
-        val source = RGBLuminanceSource(width, height, pixels)
-        runCatching {
-            reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
-        }.getOrNull() ?: runCatching {
-            reader.reset()
-            reader.decodeWithState(BinaryBitmap(GlobalHistogramBinarizer(source))).text
-        }.getOrNull()
     } finally {
         bitmap.recycle()
     }
 }
 
+private fun decodeQrFromBitmap(bitmap: Bitmap): String? {
+    val width = bitmap.width
+    val height = bitmap.height
+    val pixels = IntArray(width * height)
+    bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+
+    val reader = MultiFormatReader().apply {
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+            )
+        )
+    }
+    val source = RGBLuminanceSource(width, height, pixels)
+    return runCatching {
+        reader.decodeWithState(BinaryBitmap(HybridBinarizer(source))).text
+    }.getOrNull() ?: runCatching {
+        reader.reset()
+        reader.decodeWithState(BinaryBitmap(GlobalHistogramBinarizer(source))).text
+    }.getOrNull()
+}
+
 private fun loadScaledBitmap(context: Context, uri: Uri, maxDimension: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    context.contentResolver.openInputStream(uri)?.use { stream ->
+    val boundsStream = context.contentResolver.openInputStream(uri) ?: return null
+    boundsStream.use { stream ->
+        // decodeStream returns null by design when inJustDecodeBounds = true; read bounds afterward.
         BitmapFactory.decodeStream(stream, null, bounds)
-    } ?: return null
+    }
 
     if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
     var sampleSize = 1
@@ -433,7 +463,12 @@ private class ZxingQrAnalyzer(
 ) : ImageAnalysis.Analyzer {
 
     private val reader = MultiFormatReader().apply {
-        setHints(mapOf(DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE)))
+        setHints(
+            mapOf(
+                DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
+                DecodeHintType.TRY_HARDER to true,
+            )
+        )
     }
 
     override fun analyze(image: ImageProxy) {
@@ -452,10 +487,14 @@ private class ZxingQrAnalyzer(
                 image.height,
                 false,
             )
-            val bitmap = BinaryBitmap(HybridBinarizer(source))
-            val result = reader.decodeWithState(bitmap)
-            if (!result.text.isNullOrBlank()) {
-                onDecoded(result.text)
+            val result = runCatching {
+                reader.decodeWithState(BinaryBitmap(HybridBinarizer(source)))
+            }.getOrNull() ?: runCatching {
+                reader.reset()
+                reader.decodeWithState(BinaryBitmap(GlobalHistogramBinarizer(source)))
+            }.getOrNull()
+            if (!result?.text.isNullOrBlank()) {
+                onDecoded(result!!.text)
             }
         } catch (_: Exception) {
             // No QR code found in this frame.
