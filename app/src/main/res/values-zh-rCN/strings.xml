@@ -170,6 +170,21 @@
     <string name="setting_debug_logging_desc">输出 QUIC 调试信息</string>
     <string name="about_version">版本</string>
     <string name="about_native_engine">引擎</string>
+    <string name="about_check_update">检查更新</string>
+    <string name="about_checking_update">检查中…</string>
+    <string name="about_up_to_date">已是最新版本</string>
+    <string name="about_update_available">发现新版本：%1$s</string>
+    <string name="about_update_dialog_title">发现新版本</string>
+    <string name="about_update_download">前往下载</string>
+    <string name="about_update_failed">检查更新失败</string>
+    <string name="about_no_release">暂未发布版本</string>
+    <string name="about_source_code">项目源码</string>
+    <string name="about_upstream_core">上游内核</string>
+    <string name="about_license">开源协议</string>
+    <string name="discard_title">放弃更改？</string>
+    <string name="discard_message">未保存的修改将会丢失。</string>
+    <string name="action_discard">放弃</string>
+    <string name="action_keep_editing">继续编辑</string>
 
     <!-- 通知与磁贴 -->
     <string name="notif_channel_name">VPN 状态</string>

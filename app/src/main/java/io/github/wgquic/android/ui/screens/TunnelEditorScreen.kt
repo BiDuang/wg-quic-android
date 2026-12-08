@@ -3,6 +3,7 @@ package io.github.wgquic.android.ui.screens
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -98,8 +100,12 @@ fun TunnelEditorScreen(
         )
     }
 
+    val initialName = remember(existingTunnel) { existingTunnel?.name ?: "" }
+    val initialSerialized = remember(initialConfig) { ConfigParser.serialize(initialConfig).trim() }
+
     var modeTab by remember { mutableIntStateOf(0) } // 0 = Form, 1 = Raw
-    var tunnelName by remember { mutableStateOf(existingTunnel?.name ?: "") }
+    var tunnelName by remember { mutableStateOf(initialName) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
     var privateKey by remember { mutableStateOf(initialConfig.iface.privateKey) }
     var showPrivateKey by remember { mutableStateOf(false) }
     var addressesText by remember { mutableStateOf(initialConfig.iface.addresses.joinToString(", ")) }
@@ -208,6 +214,25 @@ fun TunnelEditorScreen(
         onSave(saved)
     }
 
+    val hasUnsavedChanges = if (modeTab == 1) {
+        tunnelName.trim() != initialName.trim() || rawConfText.trim() != initialSerialized
+    } else {
+        tunnelName.trim() != initialName.trim() ||
+            ConfigParser.serialize(buildFormConfig()).trim() != initialSerialized
+    }
+
+    fun requestExit() {
+        if (hasUnsavedChanges) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedChanges) {
+        showDiscardDialog = true
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -221,7 +246,7 @@ fun TunnelEditorScreen(
                     )
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::requestExit) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
                     }
                 },
@@ -507,6 +532,38 @@ fun TunnelEditorScreen(
                 }
             }
         }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(stringResource(R.string.discard_title)) },
+            text = { Text(stringResource(R.string.discard_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onBack()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_discard),
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.action_keep_editing),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            },
+        )
     }
 }
 

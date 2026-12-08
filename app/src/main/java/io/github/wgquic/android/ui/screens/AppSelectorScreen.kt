@@ -2,6 +2,7 @@ package io.github.wgquic.android.ui.screens
 
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -69,8 +71,10 @@ fun AppSelectorScreen(
     val context = LocalContext.current
     val selfPackage = context.packageName
 
+    val initialPackages = remember(initialConfig) { initialConfig.packages - selfPackage }
     var mode by remember(initialConfig) { mutableStateOf(initialConfig.mode) }
-    var selectedPackages by remember(initialConfig) { mutableStateOf(initialConfig.packages - selfPackage) }
+    var selectedPackages by remember(initialConfig) { mutableStateOf(initialPackages) }
+    var showDiscardDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var showSystemApps by remember { mutableStateOf(false) }
     var allApps by remember { mutableStateOf<List<InstalledAppItem>>(emptyList()) }
@@ -109,12 +113,26 @@ fun AppSelectorScreen(
         )
     }
 
+    val hasUnsavedChanges = mode != initialConfig.mode || selectedPackages != initialPackages
+
+    fun requestExit() {
+        if (hasUnsavedChanges) {
+            showDiscardDialog = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(enabled = hasUnsavedChanges) {
+        showDiscardDialog = true
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.apps_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = ::requestExit) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.cd_back))
                     }
                 },
@@ -277,5 +295,37 @@ fun AppSelectorScreen(
                 }
             }
         }
+    }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(stringResource(R.string.discard_title)) },
+            text = { Text(stringResource(R.string.discard_message)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDiscardDialog = false
+                        onBack()
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_discard),
+                        color = MaterialTheme.colorScheme.error,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text(
+                        text = stringResource(R.string.action_keep_editing),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+            },
+        )
     }
 }

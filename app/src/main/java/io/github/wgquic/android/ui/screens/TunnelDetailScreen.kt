@@ -6,11 +6,14 @@ import android.content.Context
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -230,36 +233,49 @@ fun TunnelDetailScreen(
                     val stats = liveStatus.stats
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             MetricCard(
                                 label = stringResource(R.string.metric_rx),
                                 value = Formatters.formatBytes(stats.wgRxBytes),
                                 subtitle = Formatters.formatRate(runtime.rxBytesPerSec),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                             )
                             MetricCard(
                                 label = stringResource(R.string.metric_tx),
                                 value = Formatters.formatBytes(stats.wgTxBytes),
                                 subtitle = Formatters.formatRate(runtime.txBytesPerSec),
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                             )
                         }
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             MetricCard(
                                 label = stringResource(R.string.metric_rtt),
                                 value = Formatters.formatRttUs(stats.quicSmoothedRttUs),
                                 subtitle = if (stats.quicMinRttUs > 0) "min ${Formatters.formatRttUs(stats.quicMinRttUs)}" else null,
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                             )
                             MetricCard(
                                 label = stringResource(R.string.metric_fec_recovered),
                                 value = stats.fecRecovered.toString(),
-                                modifier = Modifier.weight(1f),
+                                subtitle = "${stringResource(R.string.metric_parity)} ${stats.fecCurrentParityShards}",
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
                             )
                         }
                     }

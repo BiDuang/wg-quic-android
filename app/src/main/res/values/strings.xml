@@ -170,6 +170,21 @@
     <string name="setting_debug_logging_desc">Include detailed QUIC diagnostics</string>
     <string name="about_version">Version</string>
     <string name="about_native_engine">Engine</string>
+    <string name="about_check_update">Check for updates</string>
+    <string name="about_checking_update">Checking…</string>
+    <string name="about_up_to_date">Already up to date</string>
+    <string name="about_update_available">Update available: %1$s</string>
+    <string name="about_update_dialog_title">Update available</string>
+    <string name="about_update_download">Download</string>
+    <string name="about_update_failed">Update check failed</string>
+    <string name="about_no_release">No releases published yet</string>
+    <string name="about_source_code">Source code</string>
+    <string name="about_upstream_core">Upstream core</string>
+    <string name="about_license">License</string>
+    <string name="discard_title">Discard changes?</string>
+    <string name="discard_message">Unsaved changes will be lost.</string>
+    <string name="action_discard">Discard</string>
+    <string name="action_keep_editing">Keep editing</string>
 
     <!-- Notification & Tile -->
     <string name="notif_channel_name">VPN Status</string>
