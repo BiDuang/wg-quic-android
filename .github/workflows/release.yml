@@ -1,0 +1,178 @@
+name: Release Android APK
+
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing Git tag to build and attach APKs (leave empty for current ref)"
+        required: false
+        default: ""
+  workflow_call:
+    inputs:
+      tag:
+        description: "Git tag to check out and publish"
+        required: true
+        type: string
+      release_title:
+        description: "Optional custom GitHub Release title"
+        required: false
+        default: ""
+        type: string
+      release_notes:
+        description: "Optional custom GitHub Release notes"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.event.release.tag_name || github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Resolve checkout ref
+        id: meta
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag }}"
+          if [[ -z "${TAG}" && "${{ github.event_name }}" == "release" ]]; then
+            TAG="${{ github.event.release.tag_name }}"
+          fi
+          if [[ -z "${TAG}" && "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout repository with wg-quic submodule
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.meta.outputs.tag || github.ref }}
+          submodules: recursive
+
+      - name: Resolve version and Go toolchain from repo
+        id: go_ver
+        shell: bash
+        run: |
+          TAG="${{ steps.meta.outputs.tag }}"
+          if [[ -z "${TAG}" ]]; then
+            TAG="v$(tr -d '[:space:]' < VERSION)"
+          fi
+          VERSION_NAME="${TAG#v}"
+          GO_VER="$(awk '/^go[[:space:]]+/ { print $2; exit }' third_party/wg-quic/go.mod)"
+          UPSTREAM_VER="$(tr -d '[:space:]' < third_party/wg-quic/VERSION 2>/dev/null || echo 'unknown')"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "exact=${GO_VER:-1.25.0}" >> "$GITHUB_OUTPUT"
+          echo "upstream_version=${UPSTREAM_VER}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "${{ steps.go_ver.outputs.exact }}"
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Set up Android SDK & NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK and build tools
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "ndk;27.2.12479018" "platforms;android-35" "build-tools;35.0.0"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Build native libwgquic.so (arm64-v8a, armeabi-v7a, x86_64)
+        run: |
+          chmod +x scripts/build-native.sh
+          ./scripts/build-native.sh
+
+      - name: Configure Release signing (optional)
+        id: signing
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > "${RUNNER_TEMP}/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Release signing enabled."
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets not configured; will publish unsigned release APK + installable debug APK."
+          fi
+
+      - name: Run unit tests & build APKs
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew testDebugUnitTest assembleRelease -PappVersionName="${{ steps.go_ver.outputs.version_name }}" --no-daemon
+          if [[ "${{ steps.signing.outputs.signed }}" != "true" ]]; then
+            ./gradlew assembleDebug -PappVersionName="${{ steps.go_ver.outputs.version_name }}" --no-daemon
+          fi
+
+      - name: Collect release artifacts & SHA256SUMS
+        shell: bash
+        run: |
+          TAG="${{ steps.go_ver.outputs.tag }}"
+          mkdir -p dist
+          if [[ "${{ steps.signing.outputs.signed }}" == "true" ]]; then
+            cp app/build/outputs/apk/release/app-release.apk "dist/wg-quic-android-${TAG}-universal.apk"
+          else
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "dist/wg-quic-android-${TAG}-release-unsigned.apk"
+            cp app/build/outputs/apk/debug/app-debug.apk "dist/wg-quic-android-${TAG}-debug.apk"
+          fi
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt)
+          ls -lh dist/
+
+      - name: Upload artifacts to GitHub Release
+        shell: bash
+        env:
+          CUSTOM_TITLE: ${{ inputs.release_title }}
+          CUSTOM_NOTES: ${{ inputs.release_notes }}
+        run: |
+          TAG="${{ steps.go_ver.outputs.tag }}"
+          UPSTREAM_VER="${{ steps.go_ver.outputs.upstream_version }}"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists; uploading APK assets..."
+            gh release upload "${TAG}" dist/* --clobber
+          else
+            TITLE="${CUSTOM_TITLE:-${TAG}}"
+            if [[ -n "${CUSTOM_NOTES}" ]]; then
+              gh release create "${TAG}" dist/* \
+                --title "${TITLE}" \
+                --notes "${CUSTOM_NOTES}"
+            else
+              NOTES="Built with upstream wg-quic \`v${UPSTREAM_VER}\` core (arm64-v8a / armeabi-v7a / x86_64)."
+              if [[ "${{ steps.signing.outputs.signed }}" != "true" ]]; then
+                NOTES="${NOTES}"$'\n\n'"Note: Release keystore secrets are not configured, so an installable \`*-debug.apk\` is attached alongside the unsigned release APK."
+              fi
+              gh release create "${TAG}" dist/* \
+                --title "${TITLE}" \
+                --notes "${NOTES}" \
+                --generate-notes
+            fi
+          fi

@@ -53,8 +53,15 @@ rm -rf "${STAGED_DIR}"
 mkdir -p "${STAGED_DIR}"
 cp "${BRIDGE_SRC}/android_bridge.go" "${BRIDGE_SRC}/jni_shim.c" "${BRIDGE_SRC}/jni_shim.h" "${STAGED_DIR}/"
 
-echo "Using Go:  $(go version)"
-echo "Using NDK: ${NDK_DIR}"
+UPSTREAM_VERSION="dev"
+if [[ -f "${WG_QUIC_DIR}/VERSION" ]]; then
+  UPSTREAM_VERSION="$(tr -d '[:space:]' < "${WG_QUIC_DIR}/VERSION")"
+fi
+BRIDGE_VERSION="wg-quic-android/${UPSTREAM_VERSION}-bridge"
+
+echo "Using Go:      $(go version)"
+echo "Using NDK:     ${NDK_DIR}"
+echo "Core Version:  ${UPSTREAM_VERSION}"
 
 cd "${WG_QUIC_DIR}"
 for abi in ${ABIS}; do
@@ -90,7 +97,7 @@ for abi in ${ABIS}; do
   GOARM="${GOARM}" \
   CC="${CC}" \
   CGO_LDFLAGS="-Wl,-z,max-page-size=16384" \
-    go build -buildmode=c-shared -trimpath -ldflags="-s -w" \
+    go build -buildmode=c-shared -trimpath -ldflags="-s -w -X main.bridgeVersion=${BRIDGE_VERSION}" \
       -o "${OUT_DIR}/libwgquic.so" ./cmd/wg-quic-android-jni
 
   rm -f "${OUT_DIR}/libwgquic.h"

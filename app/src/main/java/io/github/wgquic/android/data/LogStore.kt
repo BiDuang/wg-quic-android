@@ -57,9 +57,19 @@ object LogStore {
             .map { it.trim() }
             .filter { it.isNotEmpty() }
             .forEach { line ->
+                val lower = line.lowercase()
                 val level = when {
-                    line.contains("error:", ignoreCase = true) -> LogLevel.ERROR
-                    line.contains("warning", ignoreCase = true) || line.contains("fallback", ignoreCase = true) -> LogLevel.WARN
+                    lower.contains("error:") ||
+                        lower.contains("error=") ||
+                        lower.contains("failed") ||
+                        lower.contains("fatal") ||
+                        lower.contains("panic") -> LogLevel.ERROR
+                    lower.contains("warning") ||
+                        lower.contains("warn") ||
+                        lower.contains("fallback") ||
+                        lower.contains("timeout") ||
+                        lower.contains("closed") ||
+                        lower.contains("drop") -> LogLevel.WARN
                     else -> LogLevel.INFO
                 }
                 // Go's jni_shim.c already writes to Android Logcat; only store in-app here.

@@ -64,8 +64,13 @@ if (-not (Test-Path $ToolchainBin)) {
     throw "NDK LLVM toolchain not found at: $ToolchainBin"
 }
 
-Write-Host "Using Go:  $((go version))" -ForegroundColor Cyan
-Write-Host "Using NDK: $NdkDir" -ForegroundColor Cyan
+$UpstreamVersionFile = Join-Path $WgQuicDir "VERSION"
+$UpstreamVersion = if (Test-Path $UpstreamVersionFile) { (Get-Content $UpstreamVersionFile -Raw).Trim() } else { "dev" }
+$BridgeVersion = "wg-quic-android/$UpstreamVersion-bridge"
+
+Write-Host "Using Go:      $((go version))" -ForegroundColor Cyan
+Write-Host "Using NDK:     $NdkDir" -ForegroundColor Cyan
+Write-Host "Core Version:  $UpstreamVersion" -ForegroundColor Cyan
 
 $AbiMap = @{
     "arm64-v8a"   = @{ GoArch = "arm64"; GoArm = "";  ClangPrefix = "aarch64-linux-android" }
@@ -109,7 +114,7 @@ try {
             # 16KB page-size alignment for Android 15+ devices
             $env:CGO_LDFLAGS = "-Wl,-z,max-page-size=16384"
 
-            & go build -buildmode=c-shared -trimpath -ldflags="-s -w" -o $outSo ./cmd/wg-quic-android-jni
+            & go build -buildmode=c-shared -trimpath -ldflags="-s -w -X main.bridgeVersion=$BridgeVersion" -o $outSo ./cmd/wg-quic-android-jni
             if ($LASTEXITCODE -ne 0) {
                 throw "go build failed for $abi (exit code $LASTEXITCODE)"
             }

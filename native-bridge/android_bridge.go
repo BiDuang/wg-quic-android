@@ -40,7 +40,8 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-const bridgeVersion = "wg-quic-android/0.4.6-bridge"
+// Injected at build time via -ldflags "-X main.bridgeVersion=..." from third_party/wg-quic/VERSION.
+var bridgeVersion = "wg-quic-android/0.4.6-bridge"
 
 type activeTunnel struct {
 	instance    *core.Instance

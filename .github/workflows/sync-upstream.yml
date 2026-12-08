@@ -1,0 +1,129 @@
+name: Sync Upstream wg-quic Kernel & Release
+
+on:
+  schedule:
+    # Check upstream RC-CHN/wg-quic every 6 hours
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: "Optional specific upstream wg-quic tag (e.g. v0.4.7). Defaults to latest release."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-upstream-wg-quic
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.check.outputs.updated }}
+      tag: ${{ steps.bump.outputs.tag }}
+      release_title: ${{ steps.bump.outputs.release_title }}
+      release_notes: ${{ steps.bump.outputs.release_notes }}
+
+    steps:
+      - name: Checkout repository with wg-quic submodule
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Check upstream RC-CHN/wg-quic latest release
+        id: check
+        shell: bash
+        run: |
+          UPSTREAM_REPO="RC-CHN/wg-quic"
+          CURRENT_VER="$(tr -d '[:space:]' < third_party/wg-quic/VERSION)"
+          CURRENT_SHA="$(git -C third_party/wg-quic rev-parse HEAD)"
+
+          TARGET_TAG="${{ inputs.upstream_tag }}"
+          if [[ -z "${TARGET_TAG}" ]]; then
+            TARGET_TAG="$(curl -fsSL \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest" \
+              | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'])")"
+          fi
+
+          if [[ -z "${TARGET_TAG}" ]]; then
+            echo "Failed to resolve upstream release tag." >&2
+            exit 1
+          fi
+
+          git -C third_party/wg-quic fetch --tags origin "refs/tags/${TARGET_TAG}:refs/tags/${TARGET_TAG}"
+          TARGET_SHA="$(git -C third_party/wg-quic rev-list -n 1 "${TARGET_TAG}")"
+          TARGET_VER="${TARGET_TAG#v}"
+
+          echo "Current submodule: v${CURRENT_VER} (${CURRENT_SHA})"
+          echo "Upstream target:   ${TARGET_TAG} (${TARGET_SHA})"
+
+          if [[ "${CURRENT_SHA}" == "${TARGET_SHA}" ]]; then
+            echo "Already up to date with upstream ${TARGET_TAG}."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          echo "updated=true" >> "$GITHUB_OUTPUT"
+          echo "old_version=${CURRENT_VER}" >> "$GITHUB_OUTPUT"
+          echo "upstream_tag=${TARGET_TAG}" >> "$GITHUB_OUTPUT"
+          echo "upstream_version=${TARGET_VER}" >> "$GITHUB_OUTPUT"
+          echo "target_sha=${TARGET_SHA}" >> "$GITHUB_OUTPUT"
+
+      - name: Update submodule, bump VERSION, commit and tag
+        id: bump
+        if: steps.check.outputs.updated == 'true'
+        shell: bash
+        run: |
+          OLD_VER="${{ steps.check.outputs.old_version }}"
+          UPSTREAM_TAG="${{ steps.check.outputs.upstream_tag }}"
+          UPSTREAM_VER="${{ steps.check.outputs.upstream_version }}"
+
+          git -C third_party/wg-quic checkout --detach "${UPSTREAM_TAG}"
+
+          # Determine next unused Android tag for this upstream version (e.g. v0.4.7-android.1)
+          REV=1
+          while git rev-parse -q --verify "refs/tags/v${UPSTREAM_VER}-android.${REV}" >/dev/null 2>&1; do
+            REV=$((REV + 1))
+          done
+          NEW_VER="${UPSTREAM_VER}-android.${REV}"
+          NEW_TAG="v${NEW_VER}"
+
+          printf "%s\n" "${NEW_VER}" > VERSION
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add third_party/wg-quic VERSION
+          git commit -m "chore(core): update wg-quic kernel to ${UPSTREAM_TAG}"
+          git tag -a "${NEW_TAG}" -m "wg-quic ${UPSTREAM_TAG} 内核更新"
+
+          git push origin HEAD:main
+          git push origin "${NEW_TAG}"
+
+          echo "tag=${NEW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "release_title=${NEW_TAG} (wg-quic ${UPSTREAM_TAG} 内核更新)" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "release_notes<<EOF"
+            echo "## 内核更新 / Kernel Update"
+            echo ""
+            echo "- 同步上游 [\`RC-CHN/wg-quic\`](https://github.com/RC-CHN/wg-quic/releases/tag/${UPSTREAM_TAG}) 内核版本：\`v${OLD_VER}\` → \`${UPSTREAM_TAG}\`"
+            echo "- 重新编译全部 Android 原生架构（\`arm64-v8a\` / \`armeabi-v7a\` / \`x86_64\`）"
+            echo "- 客户端界面与功能无其他变更，详见上游发布日志：https://github.com/RC-CHN/wg-quic/releases/tag/${UPSTREAM_TAG}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.sync.outputs.tag }}
+      release_title: ${{ needs.sync.outputs.release_title }}
+      release_notes: ${{ needs.sync.outputs.release_notes }}
+    secrets: inherit
