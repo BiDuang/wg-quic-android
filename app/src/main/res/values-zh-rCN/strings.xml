@@ -132,6 +132,10 @@
     <string name="qr_scan_hint">对准配置二维码</string>
     <string name="qr_camera_permission_needed">需要相机权限才能扫描二维码</string>
     <string name="qr_grant_permission">允许相机</string>
+    <string name="qr_from_gallery">相册</string>
+    <string name="qr_torch">补光灯</string>
+    <string name="qr_switch_camera">切换</string>
+    <string name="qr_not_found">未识别到二维码</string>
 
     <!-- 日志 -->
     <string name="logs_title">日志</string>

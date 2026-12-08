@@ -132,6 +132,10 @@
     <string name="qr_scan_hint">Point at a .conf QR code</string>
     <string name="qr_camera_permission_needed">Camera permission is needed to scan QR codes.</string>
     <string name="qr_grant_permission">Allow camera</string>
+    <string name="qr_from_gallery">Gallery</string>
+    <string name="qr_torch">Torch</string>
+    <string name="qr_switch_camera">Flip</string>
+    <string name="qr_not_found">No QR code found</string>
 
     <!-- Logs -->
     <string name="logs_title">Logs</string>
