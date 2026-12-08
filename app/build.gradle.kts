@@ -26,7 +26,7 @@ fun resolveVersionCode(versionName: String): Int {
         val major = match.groupValues[1].toIntOrNull() ?: 0
         val minor = match.groupValues[2].toIntOrNull() ?: 0
         val patch = match.groupValues[3].toIntOrNull() ?: 0
-        val rev = match.groupValues[4].toIntOrNull() ?: 1
+        val rev = match.groupValues[4].toIntOrNull() ?: 0
         return (major * 1_000_000 + minor * 10_000 + patch * 100 + rev).coerceAtLeast(1)
     }
     return 1
