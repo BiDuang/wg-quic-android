@@ -13,6 +13,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -157,16 +158,19 @@ fun AppNavHost(viewModel: MainViewModel) {
             ) { entry ->
                 val tunnelId = entry.arguments?.getString("tunnelId") ?: "new"
                 val existing = if (tunnelId == "new") null else tunnels.firstOrNull { it.id == tunnelId }
-                TunnelEditorScreen(
-                    existingTunnel = existing,
-                    onBack = { navController.popBackStack() },
-                    onSave = { saved ->
-                        viewModel.saveTunnel(saved) {
-                            Toast.makeText(context, R.string.msg_saved, Toast.LENGTH_SHORT).show()
-                            navController.popBackStack()
-                        }
-                    },
-                )
+                key(entry.id, tunnelId) {
+                    TunnelEditorScreen(
+                        editorKey = entry.id,
+                        existingTunnel = existing,
+                        onBack = { navController.popBackStack() },
+                        onSave = { saved ->
+                            viewModel.saveTunnel(saved) {
+                                Toast.makeText(context, R.string.msg_saved, Toast.LENGTH_SHORT).show()
+                                navController.popBackStack()
+                            }
+                        },
+                    )
+                }
             }
 
             composable("qr_scanner") {
@@ -204,16 +208,18 @@ fun AppNavHost(viewModel: MainViewModel) {
                 val tunnelId = entry.arguments?.getString("tunnelId") ?: ""
                 val tunnel = tunnels.firstOrNull { it.id == tunnelId }
                 if (tunnel != null) {
-                    AppSelectorScreen(
-                        initialConfig = tunnel.splitTunnel,
-                        onBack = { navController.popBackStack() },
-                        onSave = { splitCfg ->
-                            viewModel.updateSplitTunnel(tunnelId, splitCfg) {
-                                Toast.makeText(context, R.string.msg_saved, Toast.LENGTH_SHORT).show()
-                                navController.popBackStack()
-                            }
-                        },
-                    )
+                    key(entry.id, tunnelId) {
+                        AppSelectorScreen(
+                            initialConfig = tunnel.splitTunnel,
+                            onBack = { navController.popBackStack() },
+                            onSave = { splitCfg ->
+                                viewModel.updateSplitTunnel(tunnelId, splitCfg) {
+                                    Toast.makeText(context, R.string.msg_saved, Toast.LENGTH_SHORT).show()
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }

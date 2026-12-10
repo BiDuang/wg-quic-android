@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TunnelEditorScreen(
+    editorKey: String,
     existingTunnel: SavedTunnel?,
     onBack: () -> Unit,
     onSave: (SavedTunnel) -> Unit,
@@ -88,41 +89,43 @@ fun TunnelEditorScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val initialConfig = remember(existingTunnel) {
+    val stateKey = "$editorKey:${existingTunnel?.id ?: "new"}"
+
+    val initialConfig = remember(stateKey) {
         existingTunnel?.config ?: TunnelConfig(
             iface = InterfaceConfig(
                 privateKey = WgQuicNative.generatePrivateKey(),
-                addresses = listOf("10.203.0.2/32"),
+                addresses = emptyList(),
                 mtu = TunnelConfig.DEFAULT_MTU,
             ),
-            peers = listOf(PeerConfig(allowedIps = listOf("192.168.1.0/24", "10.203.0.0/24"), persistentKeepalive = 25)),
+            peers = listOf(PeerConfig(allowedIps = emptyList(), persistentKeepalive = 25)),
             transport = TransportConfig(),
         )
     }
 
-    val initialName = remember(existingTunnel) { existingTunnel?.name ?: "" }
-    val initialSerialized = remember(initialConfig) { ConfigParser.serialize(initialConfig).trim() }
+    val initialName = remember(stateKey) { existingTunnel?.name ?: "" }
+    val initialSerialized = remember(stateKey) { ConfigParser.serialize(initialConfig).trim() }
 
-    var modeTab by remember { mutableIntStateOf(0) } // 0 = Form, 1 = Raw
-    var tunnelName by remember { mutableStateOf(initialName) }
-    var showDiscardDialog by remember { mutableStateOf(false) }
-    var privateKey by remember { mutableStateOf(initialConfig.iface.privateKey) }
-    var showPrivateKey by remember { mutableStateOf(false) }
-    var addressesText by remember { mutableStateOf(initialConfig.iface.addresses.joinToString(", ")) }
-    var dnsText by remember { mutableStateOf(initialConfig.iface.dns.joinToString(", ")) }
-    var mtuText by remember { mutableStateOf(initialConfig.iface.mtu?.toString() ?: "") }
+    var modeTab by remember(stateKey) { mutableIntStateOf(0) } // 0 = Form, 1 = Raw
+    var tunnelName by remember(stateKey) { mutableStateOf(initialName) }
+    var showDiscardDialog by remember(stateKey) { mutableStateOf(false) }
+    var privateKey by remember(stateKey) { mutableStateOf(initialConfig.iface.privateKey) }
+    var showPrivateKey by remember(stateKey) { mutableStateOf(false) }
+    var addressesText by remember(stateKey) { mutableStateOf(initialConfig.iface.addresses.joinToString(", ")) }
+    var dnsText by remember(stateKey) { mutableStateOf(initialConfig.iface.dns.joinToString(", ")) }
+    var mtuText by remember(stateKey) { mutableStateOf(initialConfig.iface.mtu?.toString() ?: "") }
     // Preserve ListenPort/FwMark silently if imported from desktop .conf, without cluttering mobile UI.
-    var preservedListenPort by remember { mutableStateOf(initialConfig.iface.listenPort) }
-    var preservedFwMark by remember { mutableStateOf(initialConfig.iface.fwMark) }
+    var preservedListenPort by remember(stateKey) { mutableStateOf(initialConfig.iface.listenPort) }
+    var preservedFwMark by remember(stateKey) { mutableStateOf(initialConfig.iface.fwMark) }
 
-    var congestion by remember { mutableStateOf(initialConfig.transport.congestion) }
-    var fec by remember { mutableStateOf(initialConfig.transport.fec) }
-    var obfs by remember { mutableStateOf(initialConfig.transport.obfs) }
-    var fecDataShardsText by remember { mutableStateOf(initialConfig.transport.fecDataShards?.toString() ?: "") }
-    var fecInterleaveText by remember { mutableStateOf(initialConfig.transport.fecInterleave?.toString() ?: "") }
+    var congestion by remember(stateKey) { mutableStateOf(initialConfig.transport.congestion) }
+    var fec by remember(stateKey) { mutableStateOf(initialConfig.transport.fec) }
+    var obfs by remember(stateKey) { mutableStateOf(initialConfig.transport.obfs) }
+    var fecDataShardsText by remember(stateKey) { mutableStateOf(initialConfig.transport.fecDataShards?.toString() ?: "") }
+    var fecInterleaveText by remember(stateKey) { mutableStateOf(initialConfig.transport.fecInterleave?.toString() ?: "") }
 
-    var peers by remember { mutableStateOf(initialConfig.peers.ifEmpty { listOf(PeerConfig()) }) }
-    var rawConfText by remember { mutableStateOf(ConfigParser.serialize(initialConfig)) }
+    var peers by remember(stateKey) { mutableStateOf(initialConfig.peers.ifEmpty { listOf(PeerConfig(allowedIps = emptyList())) }) }
+    var rawConfText by remember(stateKey) { mutableStateOf(ConfigParser.serialize(initialConfig)) }
 
     val derivedPubKey = remember(privateKey) { WgQuicNative.derivePublicKey(privateKey) }
 

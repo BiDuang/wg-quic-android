@@ -28,6 +28,7 @@ object UpdateChecker {
     const val REPO_URL = "https://github.com/BiDuang/wg-quic-android"
     const val UPSTREAM_URL = "https://github.com/RC-CHN/wg-quic"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/BiDuang/wg-quic-android/releases/latest"
+    private const val LATEST_RELEASE_WEB = "$REPO_URL/releases/latest"
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -50,27 +51,48 @@ object UpdateChecker {
     )
 
     suspend fun checkForUpdate(currentVersion: String): UpdateCheckResult = withContext(Dispatchers.IO) {
+        // 1. Try GitHub API first to get release notes and exact asset URL.
+        val apiResult = fetchViaApi(currentVersion)
+        if (apiResult !is ApiOutcome.Fallback) {
+            return@withContext when (apiResult) {
+                is ApiOutcome.Done -> apiResult.result
+                is ApiOutcome.Fallback -> error("unreachable")
+            }
+        }
+
+        // 2. Fallback to GitHub web redirect (/releases/latest -> /releases/tag/<tag>),
+        // which is immune to unauthenticated GitHub API 403/429 rate limits on shared IPs.
+        fetchViaWebRedirect(currentVersion, apiResult.reason)
+    }
+
+    private sealed interface ApiOutcome {
+        data class Done(val result: UpdateCheckResult) : ApiOutcome
+        data class Fallback(val reason: String) : ApiOutcome
+    }
+
+    private fun fetchViaApi(currentVersion: String): ApiOutcome {
         var conn: HttpURLConnection? = null
-        try {
+        return try {
             conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 8_000
                 readTimeout = 8_000
                 setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                 setRequestProperty("User-Agent", "wg-quic-android/$currentVersion")
             }
             val code = conn.responseCode
             if (code == HttpURLConnection.HTTP_NOT_FOUND) {
-                return@withContext UpdateCheckResult.NoRelease
+                return ApiOutcome.Done(UpdateCheckResult.NoRelease)
             }
-            if (code !in 200..299) {
-                return@withContext UpdateCheckResult.Error("HTTP $code")
+            if (code == HttpURLConnection.HTTP_FORBIDDEN || code == 429 || code !in 200..299) {
+                return ApiOutcome.Fallback("HTTP $code")
             }
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val release = json.decodeFromString<GitHubRelease>(body)
             val tag = release.tagName.trim()
             if (tag.isEmpty()) {
-                return@withContext UpdateCheckResult.NoRelease
+                return ApiOutcome.Done(UpdateCheckResult.NoRelease)
             }
 
             val apkAsset = release.assets.firstOrNull {
@@ -80,27 +102,100 @@ object UpdateChecker {
             }
 
             if (isNewerVersion(currentVersion, tag)) {
+                ApiOutcome.Done(
+                    UpdateCheckResult.UpdateAvailable(
+                        ReleaseInfo(
+                            tagName = tag,
+                            title = release.name.ifBlank { tag },
+                            notes = release.body.trim(),
+                            pageUrl = release.htmlUrl.ifBlank { "$REPO_URL/releases/tag/$tag" },
+                            apkDownloadUrl = apkAsset?.downloadUrl?.takeIf { it.isNotBlank() },
+                        )
+                    )
+                )
+            } else {
+                ApiOutcome.Done(UpdateCheckResult.UpToDate(tag))
+            }
+        } catch (t: Throwable) {
+            ApiOutcome.Fallback(t.message ?: t.javaClass.simpleName)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun fetchViaWebRedirect(currentVersion: String, apiReason: String): UpdateCheckResult {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(LATEST_RELEASE_WEB).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                connectTimeout = 8_000
+                readTimeout = 8_000
+                setRequestProperty("User-Agent", "wg-quic-android/$currentVersion")
+            }
+            val code = conn.responseCode
+            val location = conn.getHeaderField("Location").orEmpty()
+            val tag = extractTagFromRedirectLocation(location)
+                ?: return if (code in 200..399 && location.endsWith("/releases")) {
+                    UpdateCheckResult.NoRelease
+                } else {
+                    UpdateCheckResult.Error(apiReason)
+                }
+
+            if (isNewerVersion(currentVersion, tag)) {
+                val pageUrl = "$REPO_URL/releases/tag/$tag"
+                val candidateApk = "$REPO_URL/releases/download/$tag/wg-quic-android-$tag-universal.apk"
+                val verifiedApk = if (isUrlReachable(candidateApk, currentVersion)) candidateApk else null
                 UpdateCheckResult.UpdateAvailable(
                     ReleaseInfo(
                         tagName = tag,
-                        title = release.name.ifBlank { tag },
-                        notes = release.body.trim(),
-                        pageUrl = release.htmlUrl.ifBlank { "$REPO_URL/releases/tag/$tag" },
-                        apkDownloadUrl = apkAsset?.downloadUrl?.takeIf { it.isNotBlank() },
+                        title = tag,
+                        notes = "",
+                        pageUrl = pageUrl,
+                        apkDownloadUrl = verifiedApk,
                     )
                 )
             } else {
                 UpdateCheckResult.UpToDate(tag)
             }
         } catch (t: Throwable) {
-            UpdateCheckResult.Error(t.message ?: t.javaClass.simpleName)
+            UpdateCheckResult.Error(t.message ?: apiReason)
         } finally {
             conn?.disconnect()
         }
     }
 
+    private fun isUrlReachable(url: String, currentVersion: String): Boolean {
+        var conn: HttpURLConnection? = null
+        return try {
+            conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                instanceFollowRedirects = false
+                connectTimeout = 5_000
+                readTimeout = 5_000
+                setRequestProperty("User-Agent", "wg-quic-android/$currentVersion")
+            }
+            conn.responseCode in 200..399
+        } catch (_: Throwable) {
+            false
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    internal fun extractTagFromRedirectLocation(location: String): String? {
+        val marker = "/releases/tag/"
+        val idx = location.indexOf(marker)
+        if (idx < 0) return null
+        val tail = location.substring(idx + marker.length)
+            .substringBefore('?')
+            .substringBefore('#')
+            .trim('/')
+        return tail.takeIf { it.isNotEmpty() }
+    }
+
     /**
-     * Compares version strings like "0.4.6-android.1" (or "0.4.6-android.1-debug") against "v0.4.7-android.1".
+     * Compares version strings like "0.4.6-android.1" (or "0.4.6-android.1-debug") against "v0.4.7".
      */
     internal fun isNewerVersion(current: String, candidate: String): Boolean {
         val cur = parseVersionTuple(current)
