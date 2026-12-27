@@ -6,9 +6,10 @@ import android.net.VpnService
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import io.github.wgquic.android.MainActivity
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import io.github.wgquic.android.R
-import io.github.wgquic.android.WgQuicApp
 import io.github.wgquic.android.model.ConnectionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,39 +21,42 @@ class WgQuicTileService : TileService() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private var updates: Job? = null
+
     override fun onStartListening() {
         super.onStartListening()
-        refreshTile()
+        updates?.cancel()
+        updates = scope.launch {
+            TunnelManager.runtime.map { it.state to it.activeTunnelName }
+                .distinctUntilChanged().collect { refreshTile() }
+        }
+    }
+
+    override fun onStopListening() {
+        updates?.cancel()
+        super.onStopListening()
     }
 
     override fun onClick() {
         super.onClick()
-        val snapshot = TunnelManager.runtime.value
-        if (snapshot.state == ConnectionState.CONNECTED || snapshot.state == ConnectionState.CONNECTING) {
-            TunnelManager.disconnect(this)
-            refreshTile()
-            return
-        }
+        if (isLocked) unlockAndRun { toggle() } else toggle()
+    }
 
-        // If Android VPN consent hasn't been granted yet, open MainActivity to prompt the user.
-        if (VpnService.prepare(this) != null) {
-            openApp()
-            return
-        }
-
-        scope.launch {
-            val app = application as WgQuicApp
-            if (app.tunnelRepository.tunnels.value.isEmpty()) {
-                app.tunnelRepository.load()
+    private fun toggle() {
+        when (TunnelManager.runtime.value.state) {
+            ConnectionState.CONNECTED, ConnectionState.CONNECTING -> TunnelManager.disconnect(this)
+            ConnectionState.DISCONNECTING -> return
+            else -> {
+                if (VpnService.prepare(this) != null) return openConsent()
+                // Dispatch during the click; System UI can unbind this tile immediately.
+                try {
+                    TunnelManager.connectLast(this)
+                } catch (_: IllegalStateException) {
+                    openConsent()
+                } catch (_: SecurityException) {
+                    openConsent()
+                }
             }
-            val targetId = app.settingsRepository.current().lastActiveTunnelId
-                ?: app.tunnelRepository.tunnels.value.firstOrNull()?.id
-            if (targetId != null) {
-                TunnelManager.connect(this@WgQuicTileService, targetId)
-            } else {
-                openApp()
-            }
-            refreshTile()
         }
     }
 
@@ -78,8 +82,8 @@ class WgQuicTileService : TileService() {
         tile.updateTile()
     }
 
-    private fun openApp() {
-        val intent = Intent(this, MainActivity::class.java).apply {
+    private fun openConsent() {
+        val intent = Intent(this, TileConsentActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {

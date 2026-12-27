@@ -26,6 +26,11 @@ object TunnelManager {
         ContextCompat.startForegroundService(context, intent)
     }
 
+    fun connectLast(context: Context) {
+        ContextCompat.startForegroundService(context, Intent(context, WgQuicVpnService::class.java)
+            .setAction(WgQuicVpnService.ACTION_CONNECT_LAST))
+    }
+
     fun disconnect(context: Context) {
         val intent = Intent(context, WgQuicVpnService::class.java).apply {
             action = WgQuicVpnService.ACTION_DISCONNECT

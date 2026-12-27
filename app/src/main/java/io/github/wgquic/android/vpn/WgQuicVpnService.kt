@@ -77,6 +77,35 @@ class WgQuicVpnService : VpnService() {
                 serviceScope.launch { refreshDdnsAndRedial(forceRedial = true) }
                 return START_STICKY
             }
+            ACTION_CONNECT_LAST -> {
+                if (nativeHandle > 0) return START_STICKY
+                startForeground(NOTIFICATION_ID, buildNotification(
+                    getString(R.string.app_name), getString(R.string.state_connecting)))
+                serviceScope.launch {
+                    lifecycleMutex.withLock {
+                        if (nativeHandle > 0) return@withLock
+                        val app = application as WgQuicApp
+                        val target = try {
+                            if (app.tunnelRepository.tunnels.value.isEmpty()) app.tunnelRepository.load()
+                            selectQuickTunnel(app.settingsRepository.current().lastActiveTunnelId,
+                                app.tunnelRepository.tunnels.value.map { it.id })
+                        } catch (e: java.io.IOException) {
+                            LogStore.w(TAG, "Cannot read last tunnel")
+                            null
+                        }
+                        if (target != null) {
+                            startTunnelById(target)
+                        } else {
+                            withContext(Dispatchers.Main) {
+                                android.widget.Toast.makeText(this@WgQuicVpnService,
+                                    R.string.tile_select_tunnel, android.widget.Toast.LENGTH_LONG).show()
+                                stopSelfResult(startId)
+                            }
+                        }
+                    }
+                }
+                return START_STICKY
+            }
             ACTION_CONNECT -> {
                 val tunnelId = intent.getStringExtra(EXTRA_TUNNEL_ID)
                 if (!tunnelId.isNullOrBlank()) {
@@ -599,6 +628,7 @@ class WgQuicVpnService : VpnService() {
         private const val NOTIFICATION_CHANNEL_ID = "wg_quic_vpn_status"
         private const val NOTIFICATION_ID = 1001
 
+        const val ACTION_CONNECT_LAST = "io.github.wgquic.android.action.CONNECT_LAST"
         const val ACTION_CONNECT = "io.github.wgquic.android.action.CONNECT"
         const val ACTION_DISCONNECT = "io.github.wgquic.android.action.DISCONNECT"
         const val ACTION_REDIAL = "io.github.wgquic.android.action.REDIAL"

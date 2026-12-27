@@ -204,4 +204,6 @@
     <string name="msg_parse_error">配置无效：%1$s</string>
     <string name="msg_tunnel_name_required">请输入名称</string>
     <string name="msg_redial_sent">正在重连…</string>
+    <string name="tile_select_tunnel">请先在 wg-quic 中选择并连接隧道</string>
+    <string name="tile_start_failed">无法启动 VPN</string>
 </resources>

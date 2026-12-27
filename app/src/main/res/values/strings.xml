@@ -204,4 +204,6 @@
     <string name="msg_parse_error">Invalid config: %1$s</string>
     <string name="msg_tunnel_name_required">Enter a tunnel name</string>
     <string name="msg_redial_sent">Reconnecting…</string>
+    <string name="tile_select_tunnel">Connect a tunnel in wg-quic first</string>
+    <string name="tile_start_failed">Could not start VPN</string>
 </resources>
